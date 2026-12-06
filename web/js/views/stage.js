@@ -146,7 +146,7 @@ export function StageView({ active }) {
   };
 
   const start = async () => {
-    if (!ownsPlayer || !engine.node) return;
+    if (!ownsPlayer || !engine.loaded) return;
     previewHold.current=false;
     bus.dispatchEvent(new CustomEvent('stage-play'));
     setCountdown(null);
@@ -159,7 +159,7 @@ export function StageView({ active }) {
     if (!ownsPlayer) return;
     if (phase === 'ready') return start();
     if (engine.playing) { engine.pause(); setPhase('paused'); report('paused'); }
-    else if (engine.node) { bus.dispatchEvent(new CustomEvent('stage-play')); await engine.play(); setPhase('playing'); report('playing'); }
+    else if (engine.loaded) { bus.dispatchEvent(new CustomEvent('stage-play')); await engine.play(); setPhase('playing'); report('playing'); }
   };
   const replayLine = () => {
     const lines = data?.lyrics?.lines || [];
@@ -193,7 +193,7 @@ export function StageView({ active }) {
   // Remote control from other devices.
   useBus('transport', (m) => {
     if (!ownsPlayer) return;
-    if (m.action === 'preview') { previewHold.current=true; engine.pause();setPhase(engine.node ? 'paused' : phase);report('paused');return; }
+    if (m.action === 'preview') { previewHold.current=true; engine.pause();setPhase(engine.loaded ? 'paused' : phase);report('paused');return; }
     if (m.action === 'toggle') toggle();
     else if (m.action === 'play' && !engine.playing) toggle();
     else if (m.action === 'pause' && engine.playing) toggle();

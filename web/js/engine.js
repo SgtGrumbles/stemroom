@@ -1,6 +1,7 @@
-// Multi-stem player. All stems feed ONE Signalsmith Stretch node as interleaved stereo pairs,
-// so key and speed changes apply to every stem with sample-accurate sync, then a splitter
-// fans them back out into per-stem gain / pan / tone / effect sends.
+// Multi-stem player. With key and speed unchanged, each stem plays from its own buffer source
+// (all started on the same sample). Once key or speed changes, all stems feed ONE Signalsmith
+// Stretch node as interleaved stereo pairs, so the change applies to every stem with
+// sample-accurate sync, then a splitter fans them back out into per-stem gain / pan / tone / effect sends.
 import SignalsmithStretch from '../vendor/SignalsmithStretch.mjs';
 import { appUrl } from './urls.mjs';
 
@@ -27,7 +28,10 @@ export class Engine extends EventTarget {
   constructor() {
     super();
     this.ctx = null;
-    this.node = null;
+    this.stretch = null;   // Signalsmith Stretch node, only once key/speed change
+    this.buffers = null;   // decoded AudioBuffer per stem
+    this.sources = null;   // AudioBufferSourceNodes while playing direct
+    this._mode = null;     // what is sounding: 'direct' | 'stretch' | null
     this.stems = [];       // [{id, chain}]
     this.duration = 0;
     this.playing = false;
@@ -77,15 +81,22 @@ export class Engine extends EventTarget {
     if (this.ctx.state !== 'running') await this.ctx.resume();
   }
 
+  get loaded() { return this.stems.length > 0; }
+
   unload() {
     this.loadToken++;
-    if (this.node) {
-      try { this.node.schedule({ active: false }); } catch { /* already gone */ }
-      this.node.dropBuffers?.();
-      this.node.disconnect();
+    this._stopOutput();
+    if (this.stretch) {
+      try { this.stretch.schedule({ active: false }); } catch { /* already gone */ }
+      this.stretch.dropBuffers?.();
+      this.stretch.disconnect();
     }
+    this.split?.disconnect();
     this.stems.forEach((s) => s.out.disconnect());
-    this.node = null;
+    this.stretch = null;
+    this.split = null;
+    this.buffers = null;
+    this._building = null;
     this.stems = [];
     this.playing = false;
     this.duration = 0;
@@ -110,32 +121,11 @@ export class Engine extends EventTarget {
     }));
     if (token !== this.loadToken) return false;
 
-    const length = Math.max(...decoded.map((b) => b.length));
-    const channels = [];
-    decoded.forEach((b) => {
-      for (let c = 0; c < 2; c++) {
-        const src = b.getChannelData(Math.min(c, b.numberOfChannels - 1));
-        const arr = new Float32Array(length);
-        arr.set(src.subarray(0, length));
-        channels.push(arr);
-      }
-    });
-    decoded.length = 0;
-
-    const n = channels.length;
-    // The bundled worklet reads inputList[0] even while paused. Keep one
-    // disconnected input so it receives [] and can play the stored stem buffers.
-    const node = await SignalsmithStretch(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [n] });
-    if (token !== this.loadToken) return false;
-    await node.addBuffers(channels, channels.map((c) => c.buffer));
-    node.setUpdateInterval(0.05, (t) => { this._t = t; this._tAt = ctx.currentTime; });
-
-    const split = ctx.createChannelSplitter(n);
-    node.connect(split);
-    this.stems = stems.map((s, i) => {
-      const merge = ctx.createChannelMerger(2);
-      split.connect(merge, 2 * i, 0);
-      split.connect(merge, 2 * i + 1, 1);
+    this.buffers = decoded;
+    this.stems = stems.map((s) => {
+      // Stereo input: plain buffer sources (key/speed unchanged) or the stretch node's channel pairs.
+      const inp = ctx.createGain();
+      inp.channelCount = 2; inp.channelCountMode = 'explicit'; inp.channelInterpretation = 'speakers';
       const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 10;
       const low = ctx.createBiquadFilter(); low.type = 'lowshelf'; low.frequency.value = 220;
       const high = ctx.createBiquadFilter(); high.type = 'highshelf'; high.frequency.value = 5200;
@@ -144,38 +134,140 @@ export class Engine extends EventTarget {
       const pan = ctx.createStereoPanner();
       const rev = ctx.createGain(); rev.gain.value = 0;
       const echo = ctx.createGain(); echo.gain.value = 0;
-      merge.connect(hp).connect(low).connect(high).connect(lp).connect(gain).connect(pan);
+      inp.connect(hp).connect(low).connect(high).connect(lp).connect(gain).connect(pan);
       pan.connect(this.master);
       pan.connect(rev).connect(this.reverbIn);
       pan.connect(echo).connect(this.echoIn);
-      return { id: s.id, out: merge, hp, low, high, lp, gain, pan, rev, echo };
+      return { id: s.id, out: inp, hp, low, high, lp, gain, pan, rev, echo };
     });
-    this.split = split;
-    this.node = node;
-    this.duration = length / ctx.sampleRate;
+    this.duration = Math.max(...decoded.map((b) => b.length)) / ctx.sampleRate;
     this._t = 0;
     this._tAt = ctx.currentTime;
-    node.schedule({ active: false, input: 0, rate: this.rate, semitones: this.semitones,
-                    formantCompensation: this.natural, formantBaseHz: 0 });
     return true;
+  }
+
+  // ------------------------------------------------------------ playback paths
+  // Key and speed unchanged: each stem plays from a plain AudioBufferSourceNode (cheap).
+  // Otherwise every stem goes through one Signalsmith Stretch node, built the first time it's needed.
+
+  _needsStretch() { return this.rate !== 1 || this.semitones !== 0; }
+
+  _ensureStretch() {
+    if (this.stretch) return Promise.resolve(this.stretch);
+    if (this._building) return this._building;
+    const token = this.loadToken, ctx = this.ctx, bufs = this.buffers;
+    const build = (async () => {
+      const length = Math.max(...bufs.map((b) => b.length));
+      const channels = [];
+      bufs.forEach((b) => {
+        for (let c = 0; c < 2; c++) {
+          const src = b.getChannelData(Math.min(c, b.numberOfChannels - 1));
+          const arr = new Float32Array(length);
+          arr.set(src.subarray(0, length));
+          channels.push(arr);
+        }
+      });
+      const n = channels.length;
+      // The bundled worklet reads inputList[0] even while paused. Keep one
+      // disconnected input so it receives [] and can play the stored stem buffers.
+      const node = await SignalsmithStretch(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [n] });
+      if (token !== this.loadToken) { node.disconnect(); return null; }
+      await node.addBuffers(channels, channels.map((c) => c.buffer));
+      if (token !== this.loadToken) { node.dropBuffers?.(); node.disconnect(); return null; }
+      node.setUpdateInterval(0.05, (t) => {
+        if (this._mode === 'stretch') { this._t = t; this._tAt = ctx.currentTime; }
+      });
+      const split = ctx.createChannelSplitter(n);
+      node.connect(split);
+      this.stems.forEach((s, i) => {
+        const merge = ctx.createChannelMerger(2);
+        split.connect(merge, 2 * i, 0);
+        split.connect(merge, 2 * i + 1, 1);
+        merge.connect(s.out);
+      });
+      node.schedule({ active: false, input: this._t, rate: this.rate, semitones: this.semitones,
+                      formantCompensation: this.natural, formantBaseHz: 0,
+                      ...(this.loop ? { loopStart: this.loop[0], loopEnd: this.loop[1] } : {}) });
+      this.stretch = node;
+      this.split = split;
+      return node;
+    })();
+    this._building = build;
+    build.finally(() => { if (this._building === build) this._building = null; }).catch(() => {});
+    return build;
+  }
+
+  _applyLoop(src) {
+    src.loop = !!this.loop;
+    if (this.loop) { src.loopStart = this.loop[0]; src.loopEnd = this.loop[1]; }
+  }
+
+  _stopOutput() {
+    if (this.sources) {
+      for (const s of this.sources) { try { s.stop(); } catch { /* never started */ } s.disconnect(); }
+      this.sources = null;
+    }
+    if (this._mode === 'stretch' && this.stretch) this.stretch.schedule({ active: false });
+    this._mode = null;
+  }
+
+  /** Start sound at song time t through 'direct' or 'stretch'. */
+  _start(mode, t) {
+    this._stopOutput();
+    this._t = t;
+    if (mode === 'stretch') {
+      this.stretch.schedule({ active: true, input: t, rate: this.rate, semitones: this.semitones });
+      this._tAt = this.ctx.currentTime;
+    } else {
+      const when = this.ctx.currentTime + 0.03;  // start every stem on the same sample
+      this.sources = this.buffers.map((b, i) => {
+        const src = this.ctx.createBufferSource();
+        src.buffer = b;
+        this._applyLoop(src);
+        src.connect(this.stems[i].out);
+        if (this.loop || t < b.duration) src.start(when, t);
+        return src;
+      });
+      this._tAt = when;
+    }
+    this._mode = mode;
+  }
+
+  /** Switch path while playing if key/speed moved to or from "unchanged". */
+  async _sync() {
+    if (!this.playing) return;
+    const want = this._needsStretch() ? 'stretch' : 'direct';
+    if (want === this._mode) return;
+    if (want === 'stretch') {
+      await this._ensureStretch();
+      if (!this.playing || !this.stretch || !this._needsStretch() || this._mode === 'stretch') return;
+    }
+    this._start(want, this.time());
   }
 
   // ------------------------------------------------------------ transport
 
   async play() {
-    if (!this.node) return;
+    if (!this.loaded) return;
     await this.resume();
     if (this.time() >= this.duration - 0.05) this.seek(0);
-    this.node.schedule({ active: true, rate: this.rate, semitones: this.semitones });
+    let mode = 'direct';
+    if (this._needsStretch()) {
+      const node = await this._ensureStretch();
+      if (!node) return;  // a different song was loaded meanwhile
+      mode = 'stretch';
+    }
+    if (this.playing) return;
+    this._start(mode, this.time());
     this.playing = true;
-    this._tAt = this.ctx.currentTime;
     this.dispatchEvent(new Event('state'));
   }
 
   pause() {
-    if (!this.node) return;
+    if (!this.loaded) return;
     this._t = this.time();
-    this.node.schedule({ active: false });
+    this._stopOutput();
+    this._tAt = this.ctx.currentTime;
     this.playing = false;
     this.dispatchEvent(new Event('state'));
   }
@@ -183,18 +275,19 @@ export class Engine extends EventTarget {
   toggle() { return this.playing ? this.pause() : this.play(); }
 
   seek(t) {
-    if (!this.node) return;
+    if (!this.loaded) return;
     t = Math.max(0, Math.min(this.duration - 0.05, t));
-    this.node.schedule({ input: t });
+    if (this.playing && this._mode) return this._start(this._mode, t);
+    this.stretch?.schedule({ input: t });
     this._t = t;
     this._tAt = this.ctx.currentTime;
   }
 
   /** Song time (seconds) of what you're hearing right now. */
   time() {
-    if (!this.node) return 0;
+    if (!this.loaded) return 0;
     let t = this._t;
-    if (this.playing) t += (this.ctx.currentTime - this._tAt) * this.rate;
+    if (this.playing) t += (this.ctx.currentTime - this._tAt) * (this._mode === 'stretch' ? this.rate : 1);
     if (this.loop && t >= this.loop[1]) t = this.loop[0] + ((t - this.loop[0]) % (this.loop[1] - this.loop[0]));
     return Math.max(0, Math.min(this.duration, t));
   }
@@ -202,19 +295,22 @@ export class Engine extends EventTarget {
   setPitch(semitones, natural = this.natural) {
     this.semitones = semitones;
     this.natural = natural;
-    this.node?.schedule({ semitones, formantCompensation: natural });
+    this.stretch?.schedule({ semitones, formantCompensation: natural });
+    this._sync().catch((e) => console.error(e));
   }
 
   setRate(rate) {
     this._t = this.time();
     this._tAt = this.ctx?.currentTime || 0;
     this.rate = rate;
-    this.node?.schedule({ rate });
+    this.stretch?.schedule({ rate });
+    this._sync().catch((e) => console.error(e));
   }
 
   setLoop(range) {
     this.loop = range;
-    this.node?.schedule(range ? { loopStart: range[0], loopEnd: range[1] } : { loopStart: 0, loopEnd: 0 });
+    this.stretch?.schedule(range ? { loopStart: range[0], loopEnd: range[1] } : { loopStart: 0, loopEnd: 0 });
+    this.sources?.forEach((s) => this._applyLoop(s));
   }
 
   // ------------------------------------------------------------ mix
