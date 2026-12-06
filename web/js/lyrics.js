@@ -50,8 +50,9 @@ function Line({ line, cls, part, singers, duet }) {
   if (!line) return html`<p class=${'lyric ' + cls} aria-hidden="true"> </p>`;
   const sung = duet ? partColor(part) : 'var(--amber)';
   // Unsung words are cream tinted with the singer's colour; they fill in with the full colour.
-  const unsung = duet ? `color-mix(in srgb, ${partColor(part)} 30%, var(--cream))` : 'var(--cream)';
-  return html`<p class=${'lyric ' + cls}>
+  // Lines before and after the current one show the singer's full colour, so each singer can spot their next line.
+  const unsung = duet ? `color-mix(in srgb, ${partColor(part)} 55%, var(--cream))` : 'var(--cream)';
+  return html`<p class=${'lyric ' + cls + (duet ? ' duet' : '')}>
     ${duet && html`<span class="tag" style=${{ color: partColor(part) }}>${partLabel(part, singers)}</span>`}
     ${line.words.map((w) => html`<span class="w" data-s=${w.s} data-e=${w.e}
         style=${{ '--sung': sung, '--unsung': unsung }}>${w.t}</span>`)}

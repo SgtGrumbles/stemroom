@@ -311,6 +311,8 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
 .lyrics-track .lyric.next2 { transform: scale(.6); opacity: .45; }
 .lyrics-track .lyric.distant { transform: scale(.6); opacity: 0; }
 .lyrics-track .lyric:not(.cur) .w { background: none; color: inherit; }
+.lyrics-track .lyric.duet:not(.cur) .w { color: var(--sung); }
+.lyrics-track .lyric.duet.next2 { opacity: .7; }
 .lyrics-track .lyric .tag { display: inline-block; }
 @media (prefers-reduced-motion: reduce) {
   .lyrics-track, .lyrics-track .lyric { transition: none; }
