@@ -150,6 +150,14 @@ function ExportMenu({ onExport }) {
 
 // ---------------------------------------------------------------- lyrics & duet
 
+// Text box that keeps what you type until you leave it (blur/Enter). The Studio re-renders
+// every 250 ms, which would otherwise reset a plain controlled input back to the saved value.
+function DraftInput({ value, onCommit, ...rest }) {
+  const [draft, setDraft] = useState(null);
+  return html`<input ...${rest} value=${draft ?? value} onInput=${(e) => setDraft(e.target.value)}
+    onChange=${(e) => { onCommit(e.target.value); setDraft(null); }} />`;
+}
+
 function evenWords(text, start, end) {
   const words = text.split(/\s+/).filter(Boolean);
   const total = words.reduce((a, w) => a + Math.max(1, w.length), 0) || 1;
@@ -234,7 +242,7 @@ function LyricsPanel({ data, singers, setSingers, entryId, onLyrics, busy }) {
             const p = parts[i];
             return html`<div class=${'le-line' + (i === now ? ' now' : '')}>
               <button class="le-time" type="button" aria-label=${`Play from ${fmtTime(l.start)}`} onClick=${() => { engine.seek(Math.max(0, l.start + (lyrics.offset || 0) - 1)); previewPlay().catch(e=>toast(e.message,true)); }}>${fmtTime(l.start)}</button>
-              <input class="le-text" value=${l.text} aria-label=${`Line ${i + 1}`} onChange=${(e) => editText(i, e.target.value)} />
+              <${DraftInput} class="le-text" value=${l.text} aria-label=${`Line ${i + 1}`} onCommit=${(t) => editText(i, t)} />
               ${n > 1 && html`<button type="button" class=${'part-btn' + (l.singer == null ? ' auto' : '')} style=${l.singer == null ? null : { color: partColor(p) }}
                 aria-label=${`Who sings this line: ${partLabel(p, singers)}${l.singer == null ? ' (automatic)' : ''}. Change`} onClick=${() => cycle(i)}>
                 ${l.singer == null ? `Auto · ${partLabel(p, singers)}` : partLabel(p, singers)}</button>`}
@@ -251,7 +259,7 @@ function LyricsPanel({ data, singers, setSingers, entryId, onLyrics, busy }) {
         <div class="stack" style="gap: 8px">
           ${singers.map((s, i) => html`<label class="field sm" style=${{ borderColor: `color-mix(in srgb, ${partColor(i)} 60%, var(--line))` }}>
             <span class="dot" style=${{ background: partColor(i) }}></span>
-            <input value=${s} aria-label=${`Singer ${i + 1} name`} onChange=${(e) => setSingers(singers.map((x, k) => (k === i ? e.target.value || `Singer ${k + 1}` : x)))} />
+            <${DraftInput} value=${s} aria-label=${`Singer ${i + 1} name`} onCommit=${(t) => setSingers(singers.map((x, k) => (k === i ? t || `Singer ${k + 1}` : x)))} />
             ${singers.length > 1 && html`<button class="icon-btn ghost" type="button" style="width: 36px; height: 36px" aria-label=${`Remove ${s}`} onClick=${() => setSingers(singers.filter((_, k) => k !== i))}><${Icon} name="x" size=${16} /></button>`}
           </label>`)}
           ${singers.length < 3 && html`<button class="btn dashed sm" type="button" onClick=${() => setSingers([...singers, `Singer ${singers.length + 1}`])}><${Icon} name="plus" size=${16} />Add a singer</button>`}
