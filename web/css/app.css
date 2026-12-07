@@ -310,12 +310,24 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
    preview text keeps row geometry fixed while the active line changes. */
 .lyrics-window { position: relative; flex: 1; min-height: 0; width: 100%; overflow: hidden; mask-image: linear-gradient(to bottom, transparent, black 8%, black 88%, transparent); }
 .lyrics-track { position: relative; display: flex; flex-direction: column; align-items: center; gap: clamp(12px, 2.5vh, 26px); will-change: transform; transition: transform 520ms cubic-bezier(.22,.7,.2,1); }
-.lyrics-track .lyric { flex-shrink: 0; width: 100%; font-size: clamp(36px, 5.2vw, 76px); font-weight: 800; letter-spacing: -.025em; transform-origin: center; transition: transform 520ms cubic-bezier(.22,.7,.2,1), opacity 400ms, color 400ms; }
-.lyrics-track .lyric.cur { transform: scale(1); opacity: 1; }
-.lyrics-track .lyric.prev { transform: scale(.6); opacity: .45; }
-.lyrics-track .lyric.next { transform: scale(.72); opacity: .8; }
-.lyrics-track .lyric.next2 { transform: scale(.6); opacity: .45; }
-.lyrics-track .lyric.distant { transform: scale(.6); opacity: 0; }
+.lyrics-track .lyric { flex-shrink: 0; width: 100%; font-size: clamp(36px, 5.2vw, 76px); font-weight: 800; letter-spacing: -.025em; transform-origin: center; transition: transform 520ms cubic-bezier(.22,.7,.2,1), margin 520ms cubic-bezier(.22,.7,.2,1), opacity 400ms, color 400ms; }
+/* Scale and margins are set per line in lyrics.js (lineScale). */
+.lyrics-track .lyric.cur { opacity: 1; }
+.lyrics-track .lyric.prev { opacity: .45; }
+.lyrics-track .lyric.next { opacity: .8; }
+.lyrics-track .lyric.next2 { opacity: .45; }
+.lyrics-track .lyric.distant { opacity: 0; }
+/* Further upcoming lines fill the space below; they fade with distance. */
+.lyrics-track .lyric.later { opacity: .35; }
+.lyrics-track .lyric.later4 { opacity: .28; }
+.lyrics-track .lyric.later5 { opacity: .2; }
+.lyrics-track .lyric.later6 { opacity: .12; }
+.lyrics-track .lyric.duet.later { opacity: .55; }
+.lyrics-track .lyric.duet.later4 { opacity: .42; }
+.lyrics-track .lyric.duet.later5 { opacity: .3; }
+.lyrics-track .lyric.duet.later6 { opacity: .18; }
+/* Lyric lines: DM Sans bold (like KTVibes); the rest of the app keeps its fonts. */
+.lyric, .lyrics-track .lyric, .lyric.cur { font-family: 'DM Sans', var(--body); font-weight: 700; letter-spacing: -0.01em; }
 .lyrics-track .lyric:not(.cur) .w { background: none; color: inherit; }
 .lyrics-track .lyric.duet:not(.cur) .w { color: var(--sung); }
 .lyrics-track .lyric.duet.next2 { opacity: .7; }
@@ -342,6 +354,11 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
   .vocal-countdown-number { animation: none; }
 }
 .stage-bottom { display: flex; flex-direction: column; gap: 14px; transition: opacity .4s; }
+/* While singing, the controls float over the bottom of the lyrics (on a fade to the background)
+   instead of taking their own space, so the lyrics can use it once the controls hide. */
+.stage-bottom.overlay { position: absolute; left: clamp(16px, 3vw, 44px); right: clamp(16px, 3vw, 44px); bottom: 24px; z-index: 2; }
+.stage-bottom.overlay::before { content: ''; position: absolute; z-index: -1; left: calc(-1 * clamp(16px, 3vw, 44px)); right: calc(-1 * clamp(16px, 3vw, 44px));
+  top: -70px; bottom: -24px; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 92%, transparent) 70px); pointer-events: none; }
 .progress-sections { display: flex; gap: 4px; }
 .progress-sections button { padding: 7px 0; border-radius: 8px; text-align: center; font-size: 13px; white-space: nowrap; overflow: hidden; border: 0; cursor: pointer; background: var(--surface); color: var(--dim); min-width: 0; }
 .progress-sections button.past { background: var(--surface-2); color: var(--muted); }

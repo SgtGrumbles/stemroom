@@ -59,6 +59,9 @@ function Line({ line, cls, part, singers, duet }) {
   </p>`;
 }
 
+// Size of each line relative to the current one, by distance from it (-1 = just sung).
+const lineScale = (d) => (d === 0 ? 1 : d === 1 ? 0.72 : 0.6);
+
 /** The stage lyric display. `getTime` returns song time in seconds. */
 export function LyricsView({ lyrics, sections, singers, getTime, getRate = () => 1, playing = true }) {
   const lines = lyrics?.lines || [];
@@ -78,12 +81,28 @@ export function LyricsView({ lyrics, sections, singers, getTime, getRate = () =>
 
   // Keep the actual lyric rows in place and move their track. Replacing four
   // text slots made each line jump even when their CSS had transitions.
+  // Lines other than the current one are drawn smaller with scale(), which doesn't change their
+  // layout height; negative margins give the freed space back so more upcoming lines fit. The
+  // track's target position is worked out from the final sizes, since margins animate with scale.
   positionRef.current = (animate = false) => {
     const viewport = viewportRef.current;
     const track = trackRef.current;
-    const row = track?.children[viewRef.current.idx];
-    if (!row || !viewport?.clientHeight) return; // Stage can be hidden while audio continues.
-    const y = viewport.clientHeight * 0.43 - row.offsetTop - row.offsetHeight / 2;
+    const idx = viewRef.current.idx;
+    const rows = track?.children;
+    if (!rows?.[idx] || !viewport?.clientHeight) return; // Stage can be hidden while audio continues.
+    const gap = parseFloat(getComputedStyle(track).rowGap) || 0;
+    const heights = Array.from(rows, (r) => r.offsetHeight);  // read all before writing any
+    let top = 0, center = 0;
+    heights.forEach((h, k) => {
+      const s = lineScale(k - idx), m = -(1 - s) * h / 2;
+      rows[k].style.transform = `scale(${s})`;
+      rows[k].style.marginBlock = `${m}px`;
+      if (k === idx) center = top + m + h / 2;
+      top += h + 2 * m + gap;
+    });
+    // Current line a bit above centre: the stage controls float over the bottom, and the space
+    // below is for upcoming lines once they fade away.
+    const y = viewport.clientHeight * 0.36 - center;
     track.style.transition = animate ? '' : 'none';
     track.style.transform = `translate3d(0, ${y}px, 0)`;
   };
@@ -98,9 +117,17 @@ export function LyricsView({ lyrics, sections, singers, getTime, getRate = () =>
 
   useEffect(() => {
     if (!viewportRef.current || !trackRef.current) return;
-    const observer = new ResizeObserver(() => positionRef.current());
+    // Re-place only on real size changes (window, wrapping, fonts), not while line margins animate.
+    let last = '';
+    const observer = new ResizeObserver(() => {
+      const v = viewportRef.current, t = trackRef.current;
+      if (!v || !t) return;
+      const key = `${v.clientWidth}x${v.clientHeight}/${t.clientWidth}`;
+      if (key !== last) { last = key; positionRef.current(); }
+    });
     observer.observe(viewportRef.current);
     observer.observe(trackRef.current);
+    document.fonts?.ready.then(() => positionRef.current());
     return () => observer.disconnect();
   }, [!!lines.length]);
 
@@ -146,7 +173,7 @@ export function LyricsView({ lyrics, sections, singers, getTime, getRate = () =>
     <div class="lyrics-window" ref=${viewportRef}>
       <div class="lyrics-track" ref=${trackRef}>
         ${lines.map((line, index) => html`<${Line} key=${index} line=${line}
-          cls=${index === i ? 'cur' : index === i - 1 ? 'prev' : index === i + 1 ? 'next' : index === i + 2 ? 'next2' : 'distant'}
+          cls=${index === i ? 'cur' : index === i - 1 ? 'prev' : index === i + 1 ? 'next' : index === i + 2 ? 'next2' : index > i + 2 && index <= i + 6 ? `later later${index - i}` : 'distant'}
           part=${parts[index]} singers=${singers} duet=${duet} />`)}
       </div>
     </div>

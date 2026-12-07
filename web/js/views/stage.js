@@ -350,7 +350,7 @@ export function StageView({ active }) {
     ${singing && data ? html`<${LyricsView} lyrics=${stageLyrics} sections=${sections} singers=${entry.singers} getTime=${() => engine.time()} getRate=${() => engine.rate} playing=${phase === 'playing'} />`
       : html`<${Splash} room=${room} entry=${entry} song=${song} phase=${phase} loadPct=${loadPct} countdown=${countdown} onStart=${start} />`}
 
-    ${entry && (singing || phase === 'ready') && html`<div class=${'stage-bottom' + (hide ? ' idle-hide' : '')}>
+    ${entry && (singing || phase === 'ready') && html`<div class=${'stage-bottom' + (singing ? ' overlay' : '') + (hide ? ' idle-hide' : '')}>
       ${singing && html`<section aria-label="Song progress" class="stack" style="gap: 8px">
         ${sections.length > 1 && html`<div class="progress-sections">
           ${sections.map((s) => html`<button type="button" style=${{ flex: Math.max(0.5, s.end - s.start) }}
