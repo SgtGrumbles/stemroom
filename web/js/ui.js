@@ -97,7 +97,7 @@ export function TopBar({ active, studioSong }) {
       <a href=${studioLink} aria-current=${active === 'studio' ? 'page' : null}
          >3 · Studio</a>
     </nav>
-    <div class="topbar-actions"><a class="portfolio-link" href="https://tylergriffith.us/" aria-label="Back to Tyler Griffith's website">← <span>Tyler Griffith</span></a><div class="room-chip" title=${connected ? 'Connected' : 'Reconnecting…'}>
+    <div class="topbar-actions"><div class="room-chip" title=${connected ? 'Connected' : 'Reconnecting…'}>
       <span class=${'live-dot' + (connected ? '' : ' off')}></span>
       ${connected ? html`Live · ${guests} ${guests === 1 ? 'guest' : 'guests'}` : 'Reconnecting…'}
     </div><${ThemePicker}/></div>
