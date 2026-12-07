@@ -124,20 +124,22 @@ def download(vid: str, out_dir, on_progress=None, on_meta=None, attempts=4):
 def download_video(vid: str, dest, height: int = 720, attempts: int = 3):
     """Download the music video without audio for the Stage background.
 
-    H.264 MP4 so every browser can decode it, capped at `height`; the audio track is stripped
-    without re-encoding and the index moved to the front so the browser can stream and seek it.
-    Written to a temporary name first, so a half-finished file is never served.
+    Highest resolution up to `height`; at that resolution AV1 is preferred, then VP9, then H.264
+    (AV1 is ~40% smaller than H.264 at 720p; YouTube offers no H.265). SDR is preferred over HDR.
+    The video stream is copied (no re-encode) into an MP4 with the index at the front, so the
+    browser can stream and seek it. Written to a temporary name first, so a half-finished file is
+    never served.
     """
     dest = Path(dest)
     src = dest.with_name(dest.stem + ".src.mp4")
     tmp = dest.with_name(dest.stem + ".tmp.mp4")
     url = f"https://www.youtube.com/watch?v={vid}"
-    fmt = (f"bestvideo[ext=mp4][vcodec^=avc1][height<={height}]"
-           f"/best[ext=mp4][vcodec^=avc1][height<={min(height, 720)}]")
+    fmt = f"bestvideo[height<={height}][dynamic_range=SDR]/bestvideo[height<={height}]"
+    order = [f"res:{height}", "vcodec:av01"]  # resolution first, then codec: av01 > vp9 > h264
     last = None
     for attempt in range(attempts):
         opts = {"quiet": True, "noprogress": True, "noplaylist": True, "retries": 5, "fragment_retries": 5,
-                "format": fmt, "outtmpl": str(src), "overwrites": True}
+                "format": fmt, "format_sort": order, "outtmpl": str(src), "overwrites": True}
         if attempt == 1:
             opts["extractor_args"] = {"youtube": {"player_client": ["default", "web_safari"]}}
         try:

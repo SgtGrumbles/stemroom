@@ -21,7 +21,7 @@ if PUBLIC_URL:
             or public.query or public.fragment or public.path not in ('', '/stemroom')):
         raise ValueError('STEMROOM_PUBLIC_URL must be an HTTPS origin, optionally ending in /stemroom')
 
-# Highest resolution for the Stage background music video (H.264 MP4, no audio). 720p is ~25 MB per song.
+# Highest resolution for the Stage background music video (AV1 preferred, MP4, no audio). 720p is ~15 MB per song.
 VIDEO_HEIGHT = int(os.environ.get("STEMROOM_VIDEO_HEIGHT", "720"))
 
 # "auto" uses CUDA when torch can see it, "cpu" forces CPU (e.g. while the VM owns the GPU).

@@ -224,7 +224,7 @@ function SettingsCard({ settings }) {
         <button type="button" aria-pressed=${settings.video === 'blur'} onClick=${() => set({ video: 'blur' })}>Blurred</button>
         <button type="button" aria-pressed=${settings.video === 'off'} onClick=${() => set({ video: 'off' })}>Off</button>
       </div>
-      <span class="hint">The song's YouTube video, muted, on the Stage. Downloaded with the song (about 25 MB at 720p).</span>
+      <span class="hint">The song's YouTube video, muted, on the Stage. Downloaded with the song (about 15 MB at 720p).</span>
     </div>
   </section>`;
 }
