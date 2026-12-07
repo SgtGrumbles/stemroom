@@ -1,5 +1,5 @@
 // Lyric timing helpers, duet part assignment, and the big karaoke lyric display.
-import { html, useEffect, useLayoutEffect, useRef, useState, useMemo, fmtTime, SINGER_COLORS, ALL_COLOR, singersLabel } from './lib.js';
+import { html, useEffect, useLayoutEffect, useRef, useState, useMemo, fmtTime, SINGER_COLORS, ALL_COLOR, SINGER_FILLS, ALL_FILL, singersLabel } from './lib.js';
 import { vocalGaps, vocalCountdown } from './lyric-timing.js';
 
 export function sectionAt(sections, t) {
@@ -33,6 +33,7 @@ export function resolveParts(lines, sections, nSingers) {
 }
 
 export const partColor = (p) => (p === 'all' ? ALL_COLOR : SINGER_COLORS[p] || SINGER_COLORS[0]);
+export const partFill = (p) => (p === 'all' ? ALL_FILL : SINGER_FILLS[p] || SINGER_FILLS[0]);
 export const partLabel = (p, singers) => (p === 'all' ? (singers.length > 2 ? 'Everyone' : 'Both') : singers[p] || `Singer ${p + 1}`);
 
 /** Index of the line being sung, or the next one to sing if we're in a gap. */
@@ -48,14 +49,14 @@ export function activeLine(lines, t) {
 
 function Line({ line, cls, part, singers, duet }) {
   if (!line) return html`<p class=${'lyric ' + cls} aria-hidden="true"> </p>`;
-  const sung = duet ? partColor(part) : 'var(--amber)';
-  // Unsung words are cream tinted with the singer's colour; they fill in with the full colour.
-  // Lines before and after the current one show the singer's full colour, so each singer can spot their next line.
-  const unsung = duet ? `color-mix(in srgb, ${partColor(part)} 55%, var(--cream))` : 'var(--cream)';
+  // Like KTVibes: unsung words on the current line are white and fill with a vivid colour as they're sung
+  // (the singer's fill in duets), so the wipe is easy to follow. Other duet lines show the singer's colour (--part).
+  const sung = duet ? partFill(part) : 'var(--amber)';
+  const unsung = duet ? '#FFFFFF' : 'var(--cream)';
   return html`<p class=${'lyric ' + cls + (duet ? ' duet' : '')}>
     ${duet && html`<span class="tag" style=${{ color: partColor(part) }}>${partLabel(part, singers)}</span>`}
     ${line.words.map((w) => html`<span class="w" data-s=${w.s} data-e=${w.e}
-        style=${{ '--sung': sung, '--unsung': unsung }}>${w.t}</span>`)}
+        style=${{ '--sung': sung, '--unsung': unsung, '--part': partColor(part) }}>${w.t}</span>`)}
   </p>`;
 }
 

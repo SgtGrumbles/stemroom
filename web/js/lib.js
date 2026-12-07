@@ -29,6 +29,8 @@ export const transposeChord = (name, shift) => {
 export const SINGER_COLORS = ['var(--singer-0)', 'var(--singer-1)', 'var(--singer-2)'];
 export const SINGER_HEX = ['#E09F3E', '#7FAFBA', '#D4605A'];
 export const ALL_COLOR = 'var(--singer-all)';
+export const SINGER_FILLS = ['var(--singer-0-fill)', 'var(--singer-1-fill)', 'var(--singer-2-fill)'];
+export const ALL_FILL = 'var(--singer-all-fill)';
 
 export const initials = (name) => (name || '?').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
 

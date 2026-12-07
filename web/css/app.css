@@ -31,6 +31,11 @@
   --singer-1: #B7C78B;
   --singer-2: #E49B65;
   --singer-all: #FEFAE0;
+  /* Vivid fills for the word being sung on the current line (unsung words are white). */
+  --singer-0-fill: #FFA733;
+  --singer-1-fill: #A8E04A;
+  --singer-2-fill: #FF7A45;
+  --singer-all-fill: #6FE3D2;
 
   --display: 'Bricolage Grotesque', 'Avenir Next', system-ui, sans-serif;
   --body: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -68,6 +73,10 @@
   --singer-1: #EDCF9C;
   --singer-2: #E29783;
   --singer-all: #FFE6A7;
+  --singer-0-fill: #FFA22E;
+  --singer-1-fill: #F5E050;
+  --singer-2-fill: #FF6F61;
+  --singer-all-fill: #7FD8FF;
 }
 
 :root[data-theme="ocean"] {
@@ -98,6 +107,10 @@
   --singer-1: #F1CA90;
   --singer-2: #F18A92;
   --singer-all: #FDF0D5;
+  --singer-0-fill: #4FB0FF;
+  --singer-1-fill: #FFC247;
+  --singer-2-fill: #FF5C6C;
+  --singer-all-fill: #A6FF5C;
 }
 
 * { box-sizing: border-box; }
@@ -329,7 +342,9 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
 /* Lyric lines: DM Sans bold (like KTVibes); the rest of the app keeps its fonts. */
 .lyric, .lyrics-track .lyric, .lyric.cur { font-family: 'DM Sans', var(--body); font-weight: 700; letter-spacing: -0.01em; }
 .lyrics-track .lyric:not(.cur) .w { background: none; color: inherit; }
-.lyrics-track .lyric.duet:not(.cur) .w { color: var(--sung); }
+.lyrics-track .lyric.duet:not(.cur) .w { color: var(--part); }
+/* Like KTVibes: a shadow lifts the current line off the background and music video. */
+.lyrics-track .lyric.cur { filter: drop-shadow(0 2px 4px #000); }
 .lyrics-track .lyric.duet.next2 { opacity: .7; }
 .lyrics-track .lyric .tag { display: inline-block; }
 @media (prefers-reduced-motion: reduce) {
