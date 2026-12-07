@@ -1,5 +1,8 @@
-"""YouTube search, metadata and audio download via yt-dlp."""
+"""YouTube search, metadata, audio and (Stage background) video download via yt-dlp."""
 import re
+import subprocess
+import time
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 import yt_dlp
@@ -116,3 +119,42 @@ def download(vid: str, out_dir, on_progress=None, on_meta=None, attempts=4):
                 part.unlink(missing_ok=True)
             time.sleep(2 * (attempt + 1))
     raise last
+
+
+def download_video(vid: str, dest, height: int = 720, attempts: int = 3):
+    """Download the music video without audio for the Stage background.
+
+    H.264 MP4 so every browser can decode it, capped at `height`; the audio track is stripped
+    without re-encoding and the index moved to the front so the browser can stream and seek it.
+    Written to a temporary name first, so a half-finished file is never served.
+    """
+    dest = Path(dest)
+    src = dest.with_name(dest.stem + ".src.mp4")
+    tmp = dest.with_name(dest.stem + ".tmp.mp4")
+    url = f"https://www.youtube.com/watch?v={vid}"
+    fmt = (f"bestvideo[ext=mp4][vcodec^=avc1][height<={height}]"
+           f"/best[ext=mp4][vcodec^=avc1][height<={min(height, 720)}]")
+    last = None
+    for attempt in range(attempts):
+        opts = {"quiet": True, "noprogress": True, "noplaylist": True, "retries": 5, "fragment_retries": 5,
+                "format": fmt, "outtmpl": str(src), "overwrites": True}
+        if attempt == 1:
+            opts["extractor_args"] = {"youtube": {"player_client": ["default", "web_safari"]}}
+        try:
+            with yt_dlp.YoutubeDL(opts) as ydl:
+                ydl.download([url])
+            break
+        except yt_dlp.utils.DownloadError as e:
+            last = e
+            src.unlink(missing_ok=True)
+            time.sleep(2 * (attempt + 1))
+    else:
+        raise last
+    try:
+        subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", str(src), "-map", "0:v:0", "-an",
+                        "-c:v", "copy", "-movflags", "+faststart", str(tmp)], check=True)
+        tmp.replace(dest)
+    finally:
+        src.unlink(missing_ok=True)
+        tmp.unlink(missing_ok=True)
+    return dest

@@ -10,7 +10,7 @@ import uuid
 from pathlib import Path
 from fastapi import APIRouter, HTTPException
 from starlette.concurrency import run_in_threadpool
-from . import config, catalog, store
+from . import config, catalog, store, video
 from .pipeline import fingerprint, ytdl
 
 router=APIRouter()
@@ -233,6 +233,7 @@ async def commit_import(data,replace=None):
     catalog.pending(token,delete=True)
     fut=jobs.submit('process',sid,args)
     fut.add_done_callback(lambda f:f.exception() if not f.cancelled() else None)
+    if not replace: video.fetcher.want(store.read_song(sid))  # replacements get theirs at the next restart
     # Replacement becomes available for new performances after it succeeds.
     entry=enqueue(sid,data['body']) if not replace else None
     if data['body'].get('collectionId') and not replace:

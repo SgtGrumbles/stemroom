@@ -19,7 +19,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
-from . import config, store, catalog
+from . import config, store, catalog, video
 from . import library as lib
 from .jobs import Jobs
 from .pipeline import lyrics as lyr
@@ -79,7 +79,10 @@ async def lifespan(_app):
         if store.read_song(sid) and sid not in jobs.status:
             fut=jobs.submit('process',sid,args)
             fut.add_done_callback(lambda f:f.exception() if not f.cancelled() else None)
+    video.fetcher.start()
+    video.fetcher.backfill()  # songs added before Stage videos existed, or whose download failed last run
     yield
+    video.fetcher.stop()
     index_task.cancel()
     await jobs.stop()
 
@@ -117,6 +120,7 @@ def submit_process(song_id):
     store.update_song(song_id, status="processing", error=None)
     fut = jobs.submit("process", song_id, {"quality": room.settings["quality"]})
     fut.add_done_callback(lambda f: f.exception())  # errors are reported via song status
+    video.fetcher.want(store.read_song(song_id))
 
 
 def submit_aux(task, song_id, args, done_msg):
@@ -441,6 +445,18 @@ async def delete_song(song_id: str):
     shutil.rmtree(store.song_dir(song_id), ignore_errors=True)
     await lib.changed()
     return {"ok": True}
+
+
+@app.get("/media/{song_id}/video.mp4")
+async def stage_video(song_id: str):
+    """The song's muted music video for the Stage background (404 when there is none)."""
+    try:
+        p = video.video_path(store.read_song(song_id))
+    except ValueError:
+        raise HTTPException(404)
+    if not p or not p.is_file():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="video/mp4", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/media/{song_id}/{name}")

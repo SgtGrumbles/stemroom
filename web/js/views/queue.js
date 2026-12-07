@@ -217,6 +217,15 @@ function SettingsCard({ settings }) {
       </div>
       <span class="hint">Best also splits lead from backing vocals. Fast is handy when someone wants to sing right now.</span>
     </div>
+    <div class="stack" style="gap: 8px">
+      <span style="font-size: 15px">Music video behind the lyrics</span>
+      <div class="seg" role="group" aria-label="Music video behind the lyrics">
+        <button type="button" aria-pressed=${(settings.video || 'dim') === 'dim'} onClick=${() => set({ video: 'dim' })}>Dimmed</button>
+        <button type="button" aria-pressed=${settings.video === 'blur'} onClick=${() => set({ video: 'blur' })}>Blurred</button>
+        <button type="button" aria-pressed=${settings.video === 'off'} onClick=${() => set({ video: 'off' })}>Off</button>
+      </div>
+      <span class="hint">The song's YouTube video, muted, on the Stage. Downloaded with the song (about 25 MB at 720p).</span>
+    </div>
   </section>`;
 }
 

@@ -4,8 +4,34 @@ import { api, useRoom, useBus, send, toast, clientId, bus } from '../api.js';
 import { Engine, computeGains, playableStems } from '../engine.js';
 import { LyricsView, activeLine } from '../lyrics.js';
 import { Icon, Stepper, QR, Avatar, Thumb } from '../ui.js';
+import { appUrl } from '../urls.mjs';
 
 const engine = new Engine();
+
+// The song's muted music video behind the lyrics (downloaded by the server; 404 = plain background).
+// The audio engine is the clock: the video follows its speed and is pulled back when it drifts.
+function StageVideo({ songId, mode }) {
+  const ref = useRef(null);
+  const [ok, setOk] = useState(true);
+  useEffect(() => {
+    const t = setInterval(() => {
+      const v = ref.current;
+      if (!v || v.readyState < 2 || v.seeking) return;
+      const target = engine.time();
+      if (v.duration && target >= v.duration - 0.1) { if (!v.paused) v.pause(); return; }
+      if (v.playbackRate !== engine.rate) v.playbackRate = engine.rate;
+      if (Math.abs(v.currentTime - target) > 0.15) v.currentTime = target;
+      if (engine.playing && v.paused) v.play().catch(() => {});
+      else if (!engine.playing && !v.paused) v.pause();
+    }, 250);
+    return () => clearInterval(t);
+  }, []);
+  if (!ok) return null;
+  return html`<div class=${'stage-video ' + mode} aria-hidden="true">
+    <video ref=${ref} muted playsinline preload="auto" src=${appUrl(`/media/${songId}/video.mp4`)} onError=${() => setOk(false)}></video>
+    <div class="stage-video-shade"></div>
+  </div>`;
+}
 
 function Names({ singers }) {
   return html`${singers.map((n, i) => html`${i > 0 && html`<span style="color: var(--text-2)">${i === singers.length - 1 ? ' & ' : ', '}</span>`}<span style=${{ color: singers.length > 1 ? SINGER_COLORS[i] : 'var(--cream)' }}>${n}</span>`)}`;
@@ -247,7 +273,11 @@ export function StageView({ active }) {
   const sections = data?.sections || [];
   const hasBacking = data?.song?.stems?.some((s) => s.id === 'backing');
 
+  const videoMode = room.settings.video || 'dim';
+  const showVideo = singing && data && videoMode !== 'off' && song?.source?.type === 'youtube';
+
   return html`<div class=${'stage' + (hide ? ' hide-cursor' : '')}>
+    ${showVideo && html`<${StageVideo} key=${entry.id} songId=${entry.songId} mode=${videoMode} />`}
     <div class=${'stage-top' + (hide ? ' idle-hide' : '')}>
       <div class="row" style="gap: 8px">
         <a class="btn outline" href="#/"><${Icon} name="back" size=${18} />Queue</a>
