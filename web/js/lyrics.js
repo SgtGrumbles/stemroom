@@ -167,7 +167,6 @@ export function LyricsView({ lyrics, sections, singers, getTime, getRate = () =>
         role="timer" aria-live="off" aria-label=${`${playing ? '' : 'Paused. '}Vocals in ${view.countdown} seconds`}>
         <span class="vocal-countdown-label">${playing ? 'Vocals in' : 'Paused · vocals in'}</span>
         <strong class="vocal-countdown-number" key=${view.countdown}>${view.countdown >= 60 ? fmtTime(view.countdown) : view.countdown}</strong>
-        <span class="vocal-countdown-unit">${view.countdown >= 60 ? 'min:sec' : 'sec'}</span>
       </div>` : html`<span class=${'section-tag' + (view.section && !view.section.startsWith('Part') ? '' : ' hidden')}>${view.section || ' '}</span>`}
     </div>
     <div class="lyrics-window" ref=${viewportRef}>
