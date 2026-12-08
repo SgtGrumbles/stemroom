@@ -1,4 +1,4 @@
-// "What are we singing?" — paste a link, search YouTube, or upload a file. Used by host and guests.
+// "What are we singing?" — paste a link, search YouTube, or (host only) upload a file. Used by host and guests.
 import { html, useState, useRef, isUrl, fmtTime } from '../lib.js';
 import { api, toast } from '../api.js';
 import { Icon } from '../ui.js';
@@ -84,7 +84,6 @@ export function AddSong({ addedBy = 'Host', compact = false, onAdded }) {
       <button class="btn dashed" type="button" onClick=${() => fileRef.current.click()}><${Icon} name="upload" size=${18} />Upload a file</button>
       <span class="muted">or drop a file anywhere · MP3, WAV, FLAC, M4A, video</span>
     </div>`}
-    ${compact && html`<button class="btn dashed" type="button" onClick=${() => fileRef.current.click()}><${Icon} name="upload" size=${18} />Upload a song from this phone</button>`}
     <input ref=${fileRef} type="file" accept="audio/*,video/*" hidden onChange=${onFile} />
     ${results && html`<div class="stack" style="gap: 10px">
       <div class="row" style="justify-content: space-between">

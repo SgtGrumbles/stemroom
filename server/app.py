@@ -107,7 +107,6 @@ GUEST_ROUTES = [
     ("GET", "/api/info"),
     ("POST", "/api/search"),
     ("POST", "/api/queue"),                    # add from a YouTube link or search result
-    ("POST", "/api/upload"),
     ("POST", "/api/imports/{token}/resolve"),  # the handler refuses "replace" for guests
     ("GET", "/api/songs/{song_id}"),           # lyrics/sections for the display (read-only)
     ("GET", "/artwork/{song_id}"),             # thumbnails in the join view
@@ -225,10 +224,8 @@ async def add_youtube(request: Request, body: dict):
 
 
 @app.post("/api/upload")
-async def add_file(request: Request, file: UploadFile = File(...), singers: str = Form(""), addedBy: str = Form(""),
+async def add_file(file: UploadFile = File(...), singers: str = Form(""), addedBy: str = Form(""),
                    title: str = Form(""), artist: str = Form(""), collectionId: str = Form("")):
-    if not auth.is_host(request):
-        collectionId = ""
     return await lib.upload(file, dict(singers=singers,addedBy=addedBy,title=title,artist=artist,collectionId=collectionId))
 
 

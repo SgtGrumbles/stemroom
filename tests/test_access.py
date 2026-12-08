@@ -92,6 +92,7 @@ class AccessTests(unittest.TestCase):
         # Static mounts under protected prefixes too (exports, stems).
         self.assertEqual(self.guest.get(f'/media/{fx.sid}/lead.opus').status_code, 401)
         self.assertEqual(self.guest.get('/exports/anything.mp3').status_code, 401)
+        self.assertEqual(self.guest.post('/api/upload', files={'file': ('a.wav', b'x', 'audio/wav')}).status_code, 401)
 
     def test_04_guest_media(self):
         self.assertNotEqual(self.guest.get(f'/media/{fx.sid}/video.mp4').status_code, 401)

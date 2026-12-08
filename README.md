@@ -51,7 +51,7 @@ If you forget the password, clear the account on the server computer and set it 
 | Who | Opens | Can do |
 |---|---|---|
 | **Host** (logged in) | `http://<server>:8765/#/queue` (printed when the server starts) | Everything: Queue, Studio, Stage, settings, library. The Stage page on the host's computer is the only thing that plays sound. |
-| **Guests** (no login) | `http://<server>:8765/` (QR code on the Queue page and the Stage; `#/join` also works) | Search, paste a link or upload a song, see the queue and what's playing. Their songs go to the end of the queue with the song's default mix. |
+| **Guests** (no login) | `http://<server>:8765/` (QR code on the Queue page and the Stage; `#/join` also works) | Search or paste a YouTube link, see the queue and what's playing. Their songs go to the end of the queue with the song's default mix. |
 | **TV display** (no login) | `http://<server>:8765/#/display` | Silent, read-only: lyrics, singers, up next and the music video, following the host's Stage. Click or press F for full screen. |
 
 Any host page a guest opens shows the host login, so the host logs in at `#/queue`. Each server route is host-only unless it is in
