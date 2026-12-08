@@ -26,8 +26,11 @@ from .pipeline import ytdl
 
 room = store.Room()
 clients: set[WebSocket] = set()
-client_ids = {}
-player_id = None
+# The one socket that plays audio (a host's Stage), and per-socket role / clientId.
+# clientId is only kept so Studio can recognise its own preview; it grants nothing.
+player_ws: WebSocket | None = None
+ws_role: dict[WebSocket, str] = {}
+ws_client: dict[WebSocket, str] = {}
 
 
 async def broadcast(msg: dict):
@@ -45,7 +48,7 @@ async def broadcast(msg: dict):
 def state_msg():
     snap = room.snapshot()
     snap["jobs"] = jobs.snapshot()
-    snap["playerId"] = player_id
+    snap["playerActive"] = player_ws is not None
     for sid in jobs.status:  # songs being processed but not in the queue (e.g. library refresh)
         if sid not in snap["songs"]:
             snap["songs"][sid] = store.song_summary(store.read_song(sid))
@@ -518,18 +521,6 @@ async def artwork(song_id: str):
     return FileResponse(p, media_type='image/jpeg')
 
 
-@app.post('/api/player/claim')
-async def claim_player(body: dict):
-    global player_id
-    cid=body.get('clientId')
-    if not cid or cid not in client_ids.values(): raise HTTPException(409,'Reconnect before opening the stage')
-    if player_id and player_id != cid and not body.get('takeover'):
-        raise HTTPException(409,'Another screen is playing. Use its controls, or choose Play on this screen.')
-    player_id=cid
-    await push_state()
-    return {'ok':True}
-
-
 @app.get("/exports/{name}")
 async def exported(name: str):
     p = config.EXPORTS / name
@@ -542,23 +533,44 @@ async def exported(name: str):
 
 @app.websocket("/ws")
 async def ws(socket_: WebSocket):
-    global player_id
+    global player_ws
     await socket_.accept()
     clients.add(socket_)
-    client_ids[socket_]=socket_.query_params.get("clientId")
+    ws_role[socket_] = "host" if auth.is_host(socket_) else "guest"
+    ws_client[socket_] = socket_.query_params.get("clientId") or ""
     await socket_.send_text(json.dumps(state_msg()))
     try:
         while True:
             msg = json.loads(await socket_.receive_text())
-            if client_ids.get(socket_) != player_id or not player_id: continue
-            if msg.get("type") == "position":
-                if not room.current or msg.get("entryId") != room.current["id"]: continue
+            kind = msg.get("type")
+            if kind == "claim":
+                if ws_role.get(socket_) != "host":
+                    await socket_.send_json({"type": "player", "you": False, "error": "Only the host can play audio"})
+                    continue
+                if player_ws is not None and player_ws is not socket_ and not msg.get("takeover"):
+                    await socket_.send_json({"type": "player", "you": False,
+                                             "error": "Another screen is playing. Use its controls, or choose Play on this screen."})
+                    continue
+                previous, player_ws = player_ws, socket_
+                if previous is not None and previous is not socket_:
+                    try:
+                        await previous.send_json({"type": "player", "you": False})
+                    except Exception:  # noqa: BLE001
+                        pass
+                await socket_.send_json({"type": "player", "you": True})
+                await push_state()
+                continue
+            if socket_ is not player_ws:
+                continue  # only the player reports playback
+            if kind == "position":
+                if not room.current or msg.get("entryId") != room.current["id"]:
+                    continue
                 # The stage reports playback; remotes use it for progress bars.
                 room.stage.update(status=msg.get("status", "playing"), position=msg.get("t", 0),
                                   duration=msg.get("duration", 0), rate=msg.get("rate", 1), at=time.time(),
                                   entryId=msg.get("entryId"))
                 await broadcast({"type": "position", **room.stage})
-            elif msg.get("type") == "ended":
+            elif kind == "ended":
                 if room.current and room.current["id"] == msg.get("entryId"):
                     room.advance()
                     room.save()
@@ -567,10 +579,11 @@ async def ws(socket_: WebSocket):
         pass
     finally:
         clients.discard(socket_)
-        cid=client_ids.pop(socket_,None)
-        if player_id == cid:
-            player_id=None
-            room.stage.update(status='stopped',at=time.time())
+        ws_role.pop(socket_, None)
+        ws_client.pop(socket_, None)
+        if socket_ is player_ws:
+            player_ws = None
+            room.stage.update(status="stopped", at=time.time())
             await push_state()
 
 

@@ -108,19 +108,26 @@ class LibraryTests(unittest.TestCase):
         self.assertTrue(all(m['needsReview'] for m in catalog.mixes(sid)))
         self.assertEqual(self.client.get('/api/state').json()['current']['assetVersion'],'original')
     def test_06_single_playback_owner(self):
-        with self.client.websocket_connect('/ws?clientId=one') as a:
-            a.receive_json()
-            self.assertEqual(self.client.post('/api/player/claim',json={'clientId':'one'}).status_code,200)
-            a.receive_json()
-            with self.client.websocket_connect('/ws?clientId=two') as b:
+        def player_msg(ws):
+            while True:
+                m=ws.receive_json()
+                if m['type']=='player': return m
+        with self.client.websocket_connect('/ws') as a:
+            self.assertFalse(a.receive_json()['state']['playerActive'])
+            a.send_json({'type':'claim','takeover':False})
+            self.assertTrue(player_msg(a)['you'])
+            with self.client.websocket_connect('/ws') as b:
                 b.receive_json()
-                self.assertEqual(self.client.post('/api/player/claim',json={'clientId':'two'}).status_code,409)
-                self.assertEqual(self.client.post('/api/player/claim',json={'clientId':'two','takeover':True}).status_code,200)
-                a.receive_json();b.receive_json()
+                b.send_json({'type':'claim','takeover':False})
+                self.assertIn('error',player_msg(b))
+                b.send_json({'type':'claim','takeover':True})
+                self.assertTrue(player_msg(b)['you'])
+                self.assertFalse(player_msg(a)['you'])
                 a.send_json({'type':'ended','entryId':'legacy'})
                 # A following request verifies the old owner cannot advance the room.
                 self.assertEqual(self.client.get('/api/state').json()['current']['id'],'legacy')
-            self.assertIsNone(self.client.get('/api/state').json()['playerId'])
+                self.assertTrue(self.client.get('/api/state').json()['playerActive'])
+            self.assertFalse(self.client.get('/api/state').json()['playerActive'])
     def test_07_invalid_cross_song_mix(self):
         other=next(s['id'] for s in store.list_songs() if s['id']!=sid)
         mix=catalog.get_mix(other)

@@ -1,6 +1,6 @@
 // The big screen: plays the current song and shows the lyrics. Every other device is a remote.
 import { html, useState, useEffect, useRef, useMemo, fmtTime, fmtKey, singersLabel, clamp, SINGER_COLORS } from '../lib.js';
-import { api, useRoom, useBus, send, toast, clientId, bus } from '../api.js';
+import { api, useRoom, useBus, send, toast, bus, claimPlayer } from '../api.js';
 import { Engine, computeGains, playableStems } from '../engine.js';
 import { LyricsView, activeLine } from '../lyrics.js';
 import { Icon, Stepper, QR, Avatar, Thumb } from '../ui.js';
@@ -134,10 +134,10 @@ function Splash({ room, entry, song, phase, loadPct, countdown, onStart }) {
 }
 
 export function StageView({ active }) {
-  const { room } = useRoom();
+  const { room, isPlayer } = useRoom();
   const entry = room?.current || null;
   const [unlocked, setUnlocked] = useState(false);
-  const ownsPlayer = room?.playerId === clientId;
+  const ownsPlayer = isPlayer;
   const [loadError, setLoadError] = useState('');
   const [data, setData] = useState(null);          // {song, lyrics, sections, mix, analysis}
   const [phase, setPhase] = useState('idle');       // idle | preparing | loading | ready | playing | paused
@@ -396,13 +396,13 @@ export function StageView({ active }) {
 
     ${loadError && unlocked && html`<div class="stage-error card"><p>${loadError}</p><button class="btn" onClick=${()=>{setUnlocked(false);loadedFor.current=null;}}>Retry loading audio</button></div>`}
     ${!unlocked && html`<button class="unlock" type="button" onClick=${async () => {
-      try { await engine.resume(); await api.post('/api/player/claim',{clientId,takeover:!!room.playerId});setUnlocked(true); }
+      try { await engine.resume(); await claimPlayer(!!room.playerActive); setUnlocked(true); }
       catch(e) { toast(e.message,true); }
     }}>
       <span class="stack" style="gap: 14px; align-items: center">
         <span class="icon-btn play lg" aria-hidden="true"><${Icon} name="play" size=${24} /></span>
-        <span class="display" style="font-size: 34px; font-weight: 700">${room.playerId && !ownsPlayer ? "Play on this screen" : "Tap to open the stage"}</span>
-        <span class="muted">${room.playerId && !ownsPlayer ? 'This moves playback here from the other screen.' : 'Sound continues when you switch between Queue, Stage and Studio. Press F for full screen.'}</span>
+        <span class="display" style="font-size: 34px; font-weight: 700">${room.playerActive && !ownsPlayer ? "Play on this screen" : "Tap to open the stage"}</span>
+        <span class="muted">${room.playerActive && !ownsPlayer ? 'This moves playback here from the other screen.' : 'Sound continues when you switch between Queue, Stage and Studio. Press F for full screen.'}</span>
       </span>
     </button>`}
   </div>`;

@@ -31,6 +31,8 @@ export const clientId = `${Date.now().toString(36)}-${Math.random().toString(36)
 let room = null;
 let connected = false;
 let socket = null;
+let isPlayer = false;   // this tab's socket plays the audio (server says so in 'player' messages)
+let claimWaiter = null;
 const subs = new Set();
 const notify = () => subs.forEach((f) => f());
 
@@ -42,6 +44,8 @@ function connect() {
   socket.onopen = () => { connected = true; notify(); };
   socket.onclose = () => {
     connected = false;
+    isPlayer = false;
+    if (claimWaiter) { claimWaiter.reject(new Error('Connection lost. Try again.')); claimWaiter = null; }
     bus.dispatchEvent(new CustomEvent("player-disconnected"));
     notify();
     setTimeout(connect, 1500);
@@ -53,6 +57,13 @@ function connect() {
       notify();
     } else if (msg.type === 'position') {
       if (room) { room = { ...room, stage: msg }; notify(); }
+    } else if (msg.type === 'player') {
+      isPlayer = !!msg.you;
+      if (claimWaiter) {
+        if (msg.you) claimWaiter.resolve(); else claimWaiter.reject(new Error(msg.error || 'Another screen took over playback'));
+        claimWaiter = null;
+      }
+      notify();
     } else if (msg.type === 'toast') {
       toast(msg.text, msg.error);
     }
@@ -65,6 +76,16 @@ export function send(msg) {
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(msg));
 }
 
+/** Ask the server to make this tab the player. Resolves when it is; rejects with the server's reason. */
+export function claimPlayer(takeover = false) {
+  if (socket?.readyState !== WebSocket.OPEN) return Promise.reject(new Error('Not connected yet. Try again in a moment.'));
+  claimWaiter?.reject(new Error('Superseded'));
+  return new Promise((resolve, reject) => {
+    claimWaiter = { resolve, reject };
+    socket.send(JSON.stringify({ type: 'claim', takeover }));
+  });
+}
+
 export function useRoom() {
   const [, force] = useState(0);
   useEffect(() => {
@@ -73,7 +94,7 @@ export function useRoom() {
     f(); // the socket may have delivered state between first render and subscribing
     return () => subs.delete(f);
   }, []);
-  return { room, connected };
+  return { room, connected, isPlayer };
 }
 
 export function useBus(type, fn, deps = []) {
