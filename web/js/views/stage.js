@@ -153,9 +153,12 @@ export function StageView({ active }) {
 
   // Load the current entry's song once it's ready.
   useEffect(() => {
-    if (!entry) { engine.unload(); loadedFor.current = null; setData(null); setPhase('idle'); return; }
+    // A song still playing when the current entry changes (removed, Next singer, Sing this now)
+    // fades out over 2 s instead of cutting off. Unload only if nothing newer has loaded meanwhile.
+    const fadeThenUnload = async () => { const token = engine.loadToken; await engine.fadeOut(2); if (engine.loadToken === token) engine.unload(); };
+    if (!entry) { fadeThenUnload(); loadedFor.current = null; setData(null); setPhase('idle'); return; }
     if (loadedFor.current === entry.id) return;
-    if (song?.status !== 'ready') { engine.unload(); setData(null); setPhase('preparing'); return; }
+    if (song?.status !== 'ready') { fadeThenUnload(); setData(null); setPhase('preparing'); return; }
     if (!unlocked || !ownsPlayer) return;
     loadedFor.current = entry.id;
     let cancelled = false;
@@ -164,6 +167,8 @@ export function StageView({ active }) {
       setPhase('loading');
       setLoadPct(0);
       try {
+        await engine.fadeOut(2);
+        if (cancelled) return;
         const d = await api.get(`/api/songs/${entry.songId}?version=${entry.assetVersion || "original"}`);
         if (cancelled) return;
         setData(d);

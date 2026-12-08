@@ -55,7 +55,9 @@ export class Engine extends EventTarget {
     limiter.ratio.value = 12;
     limiter.attack.value = 0.003;
     limiter.release.value = 0.2;
-    this.master.connect(limiter).connect(ctx.destination);
+    // Separate from master (which applyMix sets) so a fade-out can't be undone by a mix update.
+    this.fade = ctx.createGain();
+    this.master.connect(this.fade).connect(limiter).connect(ctx.destination);
 
     this.reverbIn = ctx.createGain();
     const conv = ctx.createConvolver();
@@ -107,6 +109,9 @@ export class Engine extends EventTarget {
   async load(songId, stems, onProgress = () => {}, version = "original") {
     await this.init();
     this.unload();
+    const now = this.ctx.currentTime;
+    this.fade.gain.cancelScheduledValues(now);
+    this.fade.gain.setValueAtTime(1, now);
     const token = this.loadToken;
     const ctx = this.ctx;
     const decoded = [];
@@ -261,6 +266,17 @@ export class Engine extends EventTarget {
     this._start(mode, this.time());
     this.playing = true;
     this.dispatchEvent(new Event('state'));
+  }
+
+  /** Fade the output to silence over `seconds`, then pause. Resolves at once if nothing is playing. */
+  async fadeOut(seconds = 2) {
+    if (!this.ctx || !this.playing) return;
+    const g = this.fade.gain, now = this.ctx.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(0, now + seconds);
+    await new Promise((r) => setTimeout(r, seconds * 1000));
+    this.pause();
   }
 
   pause() {
