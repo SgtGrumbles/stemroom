@@ -19,6 +19,9 @@
   window.StemroomTheme = {
     themes,
     current: () => valid(document.documentElement.dataset.theme),
+    // Show a theme without saving it on this device (the TV display follows the host's theme).
+    show: apply,
+    saved: read,
     set(id) {
       const selected = apply(id);
       try { localStorage.setItem(key, selected); } catch { /* Still works for this visit when storage is unavailable. */ }
@@ -26,6 +29,6 @@
   };
   apply(read());
   window.addEventListener('storage', event => {
-    if (event.key === key || event.key === null) apply(read());
+    if ((event.key === key || event.key === null) && !document.documentElement.dataset.follow) apply(read());
   });
 })();

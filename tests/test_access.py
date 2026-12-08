@@ -129,7 +129,12 @@ class AccessTests(unittest.TestCase):
     def test_08_settings_validation(self):
         self.assertEqual(self.host.put('/api/settings', json={'displayOffsetMs': 9999}).status_code, 200)
         self.assertEqual(self.host.get('/api/state').json()['settings']['displayOffsetMs'], 2000)
-        for bad in ({'countdown': 'ten'}, {'autoAdvance': 1}, {'quality': 'ultra'}, {'displayOffsetMs': True}):
+        self.assertEqual(self.host.get('/api/state').json()['settings']['theme'], 'duet')
+        self.assertEqual(self.host.put('/api/settings', json={'theme': 'olive'}).status_code, 200)
+        self.assertEqual(self.guest.get('/api/state').json()['settings']['theme'], 'olive')
+        self.host.put('/api/settings', json={'theme': 'duet'})
+        for bad in ({'countdown': 'ten'}, {'autoAdvance': 1}, {'quality': 'ultra'}, {'displayOffsetMs': True},
+                    {'theme': 'x" onload'}, {'theme': 3}):
             self.assertEqual(self.host.put('/api/settings', json=bad).status_code, 400, bad)
         self.host.put('/api/settings', json={'displayOffsetMs': 0})
 

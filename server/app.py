@@ -352,6 +352,10 @@ def _setting(key, value):
         return num(0.0, 1.0)
     if key == "displayOffsetMs":
         return num(-2000, 2000, integer=True)
+    if key == "theme":
+        if not isinstance(value, str) or not re.fullmatch(r"[a-z0-9-]{1,32}", value):
+            raise HTTPException(400, "theme must be a theme id")
+        return value  # the browser falls back to Ocean Duet for an id it doesn't know
     choices = {"quality": ("best", "fast"), "video": ("dim", "blur", "off")}[key]
     if value not in choices:
         raise HTTPException(400, f"{key} must be one of {', '.join(choices)}")

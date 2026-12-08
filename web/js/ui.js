@@ -74,7 +74,7 @@ function ThemePicker() {
         ${controller.themes.map(theme => html`<label class=${'theme-option' + (selected === theme.id ? ' selected' : '')} key=${theme.id}>
           <span class="theme-swatches" aria-hidden="true">${theme.colors.map(color => html`<i style=${{background: color}}></i>`)}</span>
           <span class="theme-option-title"><strong>${theme.name}</strong><input type="radio" name="site-theme" value=${theme.id}
-            checked=${selected === theme.id} onChange=${() => controller.set(theme.id)} aria-label=${theme.name} /></span>
+            checked=${selected === theme.id} onChange=${() => { controller.set(theme.id); api.put('/api/settings', { theme: theme.id }).catch(() => {}); }} aria-label=${theme.name} /></span>
           <span class="hint">${theme.description}</span>
         </label>`)}
       </fieldset>

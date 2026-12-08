@@ -75,6 +75,14 @@ export function DisplayView() {
     if (data && m.songId === data.song.id) api.get(`/api/songs/${m.songId}?version=${version}`).then((d) => setData({ ...d, song: data.song })).catch(() => {});
   }, [data]);
 
+  // Follow the host's theme (Ocean Duet until the host picks one); this device's own choice comes back on leaving.
+  const theme = room?.settings?.theme || 'duet';
+  useEffect(() => {
+    document.documentElement.dataset.follow = '1';
+    window.StemroomTheme?.show(theme);
+  }, [theme]);
+  useEffect(() => () => { delete document.documentElement.dataset.follow; window.StemroomTheme?.show(window.StemroomTheme.saved()); }, []);
+
   // Full screen on click or F; keep the TV awake where the browser allows it.
   useEffect(() => {
     const full = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
