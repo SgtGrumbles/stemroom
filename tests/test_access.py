@@ -1,0 +1,168 @@
+"""Host / guest access: setup, login, the deny-by-default route sweep, guest limits and the player lock.
+
+Shares test_library's temporary data directory (the app's room and catalog are module-level), so it
+imports that fixture first. It leaves a host 'host' / 'test-password', which test_library logs in as.
+"""
+import re
+import unittest
+from unittest.mock import patch
+
+import test_library as fx  # noqa: F401  (sets STEMROOM_DATA and the sample song before the app loads)
+from fastapi.routing import APIRoute
+from fastapi.testclient import TestClient
+from server import app as server, auth, catalog
+
+USER, PASSWORD = 'host', 'test-password'
+LOCAL = ('127.0.0.1', 50000)
+
+
+def player_msg(ws):
+    while True:
+        m = ws.receive_json()
+        if m['type'] == 'player':
+            return m
+
+
+class AccessTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.patcher = patch.object(server.jobs, 'submit', side_effect=lambda *a, **k: _done())
+        cls.patcher.start()
+        with catalog.db() as c:  # start with no host, whatever ran before
+            c.execute('DELETE FROM sessions'); c.execute('DELETE FROM host')
+        # No `with`: the app's startup (job loop, video backfill) belongs to test_library's client; running
+        # it again here would bind the job queue to another event loop.
+        cls.host = TestClient(server.app, client=LOCAL)
+        cls.guest = TestClient(server.app)   # client host "testclient": not local
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.host.close(); cls.guest.close(); cls.patcher.stop()
+
+    # ------------------------------------------------------------------ setup and login
+    def test_01_setup(self):
+        me = self.guest.get('/api/me').json()
+        self.assertEqual((me['role'], me['setupNeeded'], me['setupAllowed']), ('guest', True, False))
+        self.assertEqual(self.guest.post('/api/setup', json={'username': USER, 'password': PASSWORD}).status_code, 403)
+        r = self.host.post('/api/setup', json={'username': USER, 'password': PASSWORD})
+        self.assertEqual(r.status_code, 200)
+        self.assertIn(auth.COOKIE, r.cookies)
+        self.assertEqual(self.host.get('/api/me').json()['role'], 'host')
+        self.assertFalse(self.guest.get('/api/me').json()['setupNeeded'])
+        self.assertEqual(self.host.post('/api/setup', json={'username': 'x', 'password': 'another-pass'}).status_code, 409)
+        self.assertEqual(self.guest.post('/api/setup', json={'username': 'x', 'password': 'another-pass'}).status_code, 409)
+
+    def test_02_login_logout_password(self):
+        c = TestClient(server.app)
+        self.assertEqual(c.post('/api/login', json={'username': USER, 'password': 'wrong-password'}).status_code, 401)
+        r = c.post('/api/login', json={'username': USER, 'password': PASSWORD})
+        self.assertEqual(r.status_code, 200)
+        token = r.cookies[auth.COOKIE]
+        self.assertEqual(c.get('/api/songs').status_code, 200)
+        c.post('/api/logout')
+        c.cookies.set(auth.COOKIE, token)  # the old cookie no longer works
+        self.assertEqual(c.get('/api/songs').status_code, 401)
+        other, changer = TestClient(server.app), TestClient(server.app)
+        other.post('/api/login', json={'username': USER, 'password': PASSWORD})
+        changer.post('/api/login', json={'username': USER, 'password': PASSWORD})
+        self.assertEqual(changer.post('/api/host/password', json={'current': PASSWORD, 'new': 'changed-pass-1'}).status_code, 200)
+        self.assertEqual(other.get('/api/songs').status_code, 401)    # other sessions end
+        self.assertEqual(changer.get('/api/songs').status_code, 200)  # this one stays
+        changer.post('/api/host/password', json={'current': 'changed-pass-1', 'new': PASSWORD})
+        self.assertEqual(self.host.get('/api/songs').status_code, 401)     # ended by the change too
+        self.host.post('/api/login', json={'username': USER, 'password': PASSWORD})
+        self.assertEqual(self.host.get('/api/songs').status_code, 200)
+
+    # ------------------------------------------------------------------ deny by default
+    def test_03_route_sweep(self):
+        checked = 0
+        for route in server.app.routes:
+            if not isinstance(route, APIRoute):
+                continue
+            path = re.sub(r'\{[^}]+\}', 'x', route.path)
+            if route.path != '/':
+                self.assertTrue(path.startswith(server.PROTECTED_PREFIXES), f'{route.path} is outside the protected prefixes')
+            for method in route.methods:
+                if route.path == '/' or server.guest_allowed(method, path):
+                    continue
+                r = self.guest.request(method, path)
+                self.assertEqual(r.status_code, 401, f'{method} {route.path} -> {r.status_code}')
+                checked += 1
+        self.assertGreater(checked, 20)
+        # Static mounts under protected prefixes too (exports, stems).
+        self.assertEqual(self.guest.get(f'/media/{fx.sid}/lead.opus').status_code, 401)
+        self.assertEqual(self.guest.get('/exports/anything.mp3').status_code, 401)
+
+    def test_04_guest_media(self):
+        self.assertNotEqual(self.guest.get(f'/media/{fx.sid}/video.mp4').status_code, 401)
+        self.assertNotEqual(self.guest.get(f'/artwork/{fx.sid}').status_code, 401)
+        self.assertEqual(self.guest.get(f'/api/songs/{fx.sid}').status_code, 200)
+
+    # ------------------------------------------------------------------ what guests can do
+    def test_05_guest_reads_and_search(self):
+        state = self.guest.get('/api/state').json()
+        self.assertNotIn('playerId', state)
+        self.assertNotIn('clientIds', state)
+        with patch.object(server.ytdl, 'search', return_value=[{'id': 'abcdefghijk', 'title': 'Song'}]) as s:
+            self.assertEqual(self.guest.post('/api/search', json={'q': 'song'}).json()[0]['id'], 'abcdefghijk')
+            s.assert_called_once()
+
+    def test_06_guest_queue_is_appended_and_cleaned(self):
+        col = self.host.post('/api/collections', json={'name': 'Guest test'}).json()
+        self.host.post(f'/api/library/{fx.sid}/queue', json={'singers': 'First'})
+        r = self.guest.post('/api/queue', json={'videoId': 'abcdefghijk', 'singers': 'Guest', 'playNext': True,
+                                                'collectionId': col['id'], 'mixId': 'not-a-mix'}).json()
+        self.assertTrue(r['duplicate'])  # the sample song has this YouTube ID
+        self.assertEqual(self.guest.post(f"/api/imports/{r['token']}/resolve", json={'action': 'replace'}).status_code, 403)
+        entry = self.guest.post(f"/api/imports/{r['token']}/resolve", json={'action': 'reuse', 'mixId': 'not-a-mix'}).json()['entry']
+        queue = self.guest.get('/api/state').json()['queue']
+        self.assertEqual(queue[-1]['id'], entry['id'])           # appended, not put first
+        self.assertGreater(len(queue), 1)
+        self.assertEqual(entry['singers'], ['Guest'])
+        self.assertEqual(next(c for c in catalog.collections() if c['id'] == col['id'])['count'], 0)
+
+    def test_07_guest_transport_and_settings_refused(self):
+        self.assertEqual(self.guest.post('/api/transport', json={'action': 'next'}).status_code, 401)
+        self.assertEqual(self.guest.put('/api/settings', json={'countdown': 5}).status_code, 401)
+
+    def test_08_settings_validation(self):
+        self.assertEqual(self.host.put('/api/settings', json={'displayOffsetMs': 9999}).status_code, 200)
+        self.assertEqual(self.host.get('/api/state').json()['settings']['displayOffsetMs'], 2000)
+        for bad in ({'countdown': 'ten'}, {'autoAdvance': 1}, {'quality': 'ultra'}, {'displayOffsetMs': True}):
+            self.assertEqual(self.host.put('/api/settings', json=bad).status_code, 400, bad)
+        self.host.put('/api/settings', json={'displayOffsetMs': 0})
+
+    def test_09_transport_whitelist(self):
+        self.assertEqual(self.host.post('/api/transport', json={'action': 'format-disk'}).status_code, 400)
+
+    # ------------------------------------------------------------------ the player lock
+    def test_10_player_lock(self):
+        with self.guest.websocket_connect('/ws') as g:
+            state = g.receive_json()['state']
+            self.assertNotIn('playerId', state)
+            g.send_json({'type': 'claim', 'takeover': True})
+            m = player_msg(g)
+            self.assertFalse(m['you']); self.assertIn('error', m)
+            self.assertFalse(self.host.get('/api/state').json()['playerActive'])
+            with self.host.websocket_connect('/ws') as h:
+                h.receive_json()
+                h.send_json({'type': 'claim', 'takeover': False})
+                self.assertTrue(player_msg(h)['you'])
+                self.assertTrue(self.host.get('/api/state').json()['playerActive'])
+                before = self.host.get('/api/state').json()
+                cur = before['current']
+                g.send_json({'type': 'position', 'entryId': cur and cur['id'], 't': 99, 'duration': 100, 'status': 'playing', 'rate': 1})
+                g.send_json({'type': 'ended', 'entryId': cur and cur['id']})
+                after = self.host.get('/api/state').json()
+                self.assertEqual(after['current'], before['current'])
+                self.assertNotEqual(after['stage'].get('position'), 99)
+            self.assertFalse(self.host.get('/api/state').json()['playerActive'])
+
+
+def _done():
+    import asyncio
+    fut = asyncio.get_running_loop().create_future(); fut.set_result({}); return fut
+
+
+if __name__ == '__main__':
+    unittest.main()
