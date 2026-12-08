@@ -520,6 +520,13 @@ body { padding-top: var(--shell-height); }
 .topbar { position: fixed; inset: 0 0 auto; height: var(--shell-height); z-index: 100; padding: 14px clamp(16px,3vw,44px); background: color-mix(in srgb, var(--bg) 98%, transparent); border-bottom: 1px solid var(--line); flex-wrap: nowrap; box-sizing: border-box; }
 .topbar .nav { flex-shrink: 0; }
 .topbar-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }
+/* Equal side columns keep the Queue / Stage / Studio tabs centred on the screen.
+   Phones (≤700px) keep the wrapped layout with the tabs on their own row. */
+@media (min-width: 701px) {
+  .topbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+  .topbar .brand { justify-self: start; }
+  .topbar-actions { justify-self: end; }
+}
 .portfolio-link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 13px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
 .portfolio-link:hover { color: var(--amber); }
 .theme-trigger { padding: 0 12px; }
