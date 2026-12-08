@@ -117,7 +117,7 @@
   --singer-all-fill: #4FB0FF;
 }
 
-/* Fiery Ocean with a blue singer 1 and a pink singer 2 (Both fills purple). */
+/* Fiery Ocean with a blue singer 1 and a pink singer 2 (Both green). */
 :root[data-theme="duet"] {
   --bg: #001E2D;
   --surface: #003049;
@@ -145,11 +145,11 @@
   --singer-0: #6FB8F2;
   --singer-1: #F59AC8;
   --singer-2: #F1CA90;
-  --singer-all: #FDF0D5;
+  --singer-all: #BCE59A;
   --singer-0-fill: #3FA2FF;
   --singer-1-fill: #FF5FB0;
   --singer-2-fill: #FFC247;
-  --singer-all-fill: #B98CFF;
+  --singer-all-fill: #A6FF5C;
 }
 
 * { box-sizing: border-box; }
