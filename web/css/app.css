@@ -577,7 +577,7 @@ body { padding-top: var(--shell-height); }
 .library-filters { display:flex;gap:10px;flex-wrap:wrap; }
 .library-filters > .input { width:160px; }
 .song-grid { display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px; }
-.song-card { background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0; }
+.song-card { background:var(--surface);border:1px solid var(--line);border-radius:18px;overflow:hidden;min-width:0;display:flex;flex-direction:column; }
 .song-art { display:block;position:relative;aspect-ratio:1.35;background:var(--surface-2); }
 button.song-art { width:100%;padding:0;border:0;font:inherit;color:inherit;cursor:pointer; }
 button.song-art:disabled { cursor:progress; }
@@ -586,7 +586,9 @@ button.song-art:disabled { cursor:progress; }
 .song-art .thumb svg { width:50px;height:50px; }
 .song-status { position:absolute;left:12px;bottom:12px;background:color-mix(in srgb, var(--bg) 90%, transparent);border:1px solid #ffffff22;border-radius:99px;padding:4px 9px;font-size:11px;font-weight:600;color:var(--cream); }
 .song-status.error { color:var(--danger-text); }
-.song-card-body { padding:16px;gap:12px; }
+.song-card-body { padding:16px;gap:12px;flex:1; }
+/* Controls sit at the bottom, so they line up across cards whatever the title length. */
+.song-card-body .mix-picker { margin-top:auto; }
 .song-title { font-size:18px;line-height:1.35; }
 .song-artist { font-size:14px;margin-top:-7px;min-height:20px; }
 .mix-picker { display:flex;align-items:center;gap:8px;min-width:0; }
