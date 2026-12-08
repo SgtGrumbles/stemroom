@@ -40,6 +40,8 @@ class Fetcher:
 
     def want(self, song):
         p = video_path(song)
+        if (song or {}).get("karaoke") and song.get("status") != "ready":
+            return  # the worker downloads a karaoke song's video itself, before it counts as ready
         if not p or p.exists() or p in self.pending or p in self.failed:
             return
         self.pending.add(p)

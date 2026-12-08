@@ -40,6 +40,7 @@ STEM_INFO = {
     "guitar": ("Guitar", "#F0C27A"),
     "piano": ("Piano", "#B7D3D9"),
     "other": ("Everything else", "#A3AE9C"),
+    "track": ("Karaoke track", "#A3AE9C"),   # karaoke-ready YouTube videos: the whole audio, no separation
     "kick": ("Kick", "#D4605A"),
     "snare": ("Snare", "#E07A6E"),
     "toms": ("Toms", "#B8463F"),

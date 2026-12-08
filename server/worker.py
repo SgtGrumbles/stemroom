@@ -58,8 +58,12 @@ def task_process(song_id, args):
     song = store.read_song(song_id)
     d = store.asset_dir(song_id)
     quality = args.get("quality", "best")
-    prog = Progress([("download", 6), ("separate", 70 if quality == "best" else 15), ("harmonies", 2), ("encode", 6),
-                     ("analyze", 6), ("lyrics", 12)])
+    karaoke = bool(song.get("karaoke"))
+    if karaoke:
+        prog = Progress([("download", 45), ("video", 45), ("encode", 10)])
+    else:
+        prog = Progress([("download", 6), ("separate", 70 if quality == "best" else 15), ("harmonies", 2), ("encode", 6),
+                         ("analyze", 6), ("lyrics", 12)])
     work = d / "work"
 
     # 1. Source audio
@@ -85,6 +89,8 @@ def task_process(song_id, args):
     import soundfile as sf
     duration = sf.info(mix).duration
     song = store.update_song(song_id, duration=round(duration, 2))
+    if karaoke:
+        return finish_karaoke(song_id, song, d, mix, duration, prog)
 
     # 2. Separation
     prog.step("separate", "Separating stems")
@@ -149,6 +155,36 @@ def task_process(song_id, args):
     # The full-mix wav is only needed while processing; FLAC stems are the archive.
     mix.unlink(missing_ok=True)
     store.update_song(song_id, status="ready", error=None, readyAt=time.time())
+
+
+def finish_karaoke(song_id, song, d, mix, duration, prog):
+    """A karaoke video from YouTube: the lyrics are in the picture. No separation, analysis or lyrics:
+    the whole audio becomes one stem, and the video is downloaded here so the song is only ready with it."""
+    from .pipeline import ytdl
+    from .video import video_path
+    prog.step("video", "Downloading the karaoke video")
+    target = video_path(song)
+    if not target.exists():
+        try:
+            ytdl.download_video(song["source"]["videoId"], target, config.VIDEO_HEIGHT)
+        except Exception as e:  # noqa: BLE001
+            raise RuntimeError(f"Couldn't download the karaoke video: {e}") from e
+
+    prog.step("encode", "Preparing the track for playback")
+    sep.encode(mix, d / "stems", "track")
+    loud = sep.loudness_db(mix)
+    raw = sep.peaks(mix)
+    top = float(raw.max()) or 1.0
+    name, color = config.STEM_INFO["track"]
+    stems = [{"id": "track", "name": name, "color": color, "db": round(float(loud), 1), "quiet": bool(loud < -42)}]
+    store.write_part(song_id, "peaks", {"track": [int(min(100, v / top * 100 * 1.15)) for v in raw]})
+    store.update_song(song_id, stems=stems, quality="karaoke")
+    write_spectrogram(song_id, d / "stems", stems)
+    store.write_part(song_id, "lyrics", {"source": None, "lines": [], "karaoke": True})
+    store.write_part(song_id, "sections", [])
+    store.update_song(song_id, hasLyrics=False, lyricsSource=None)
+    mix.unlink(missing_ok=True)
+    store.update_song(song_id, status="ready", error=None, readyAt=time.time(), duration=round(duration, 2))
 
 
 def build_lyrics(song_id, vocal_path, duration, an, args):

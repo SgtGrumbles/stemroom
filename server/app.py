@@ -106,6 +106,7 @@ GUEST_ROUTES = [
     ("GET", "/api/state"),
     ("GET", "/api/info"),
     ("POST", "/api/search"),
+    ("POST", "/api/youtube/info"),             # title of a pasted link (karaoke switch)
     ("POST", "/api/queue"),                    # add from a YouTube link or search result
     ("POST", "/api/imports/{token}/resolve"),  # the handler refuses "replace" for guests
     ("GET", "/api/songs/{song_id}"),           # lyrics/sections for the display (read-only)
@@ -213,6 +214,20 @@ def _enqueue(song_id, body):
 
 
 GUEST_DROPPED_FIELDS = ("playNext", "collectionId", "mixId")
+
+
+@app.post("/api/youtube/info")
+async def youtube_info(body: dict):
+    vid = ytdl.video_id(body.get("url") or "")
+    if not vid:
+        raise HTTPException(400, "That doesn't look like a YouTube link")
+    try:
+        return await run_in_threadpool(ytdl.info, vid)
+    except Exception as e:  # noqa: BLE001
+        raise HTTPException(502, f"Couldn't look up this video: {e}")
+
+
+KARAOKE_ONLY = "This is a karaoke video: it has no separate vocals or lyrics to work on"
 
 
 @app.post("/api/queue")
@@ -445,6 +460,8 @@ async def lyrics_search(song_id: str, body: dict):
 
 @app.post("/api/songs/{song_id}/lyrics/use")
 async def lyrics_use(song_id: str, body: dict):
+    if (store.read_song(song_id) or {}).get("karaoke"):
+        raise HTTPException(400, KARAOKE_ONLY)
     args = {k: body[k] for k in ("lrclibId", "lrc", "plain", "whisper") if body.get(k)}
     submit_aux("lyrics", song_id, args, "Lyrics updated")
     await push_state()
@@ -458,6 +475,8 @@ async def refine(song_id: str, body: dict):
     song = store.read_song(song_id)
     if not song:
         raise HTTPException(404, "Song not found")
+    if song.get("karaoke"):
+        raise HTTPException(400, KARAOKE_ONLY)
     if song_id in jobs.status or song.get("status") != "ready":
         raise HTTPException(409, "Wait for this song's current job to finish")
     ids = {s["id"] for s in song.get("stems", [])}

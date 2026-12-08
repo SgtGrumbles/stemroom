@@ -75,6 +75,15 @@ def search(query: str, limit: int = 8):
     return out
 
 
+def info(vid: str):
+    """Title and channel of one video, without downloading it."""
+    opts = {"quiet": True, "skip_download": True, "noplaylist": True}
+    with yt_dlp.YoutubeDL(opts) as ydl:
+        e = ydl.extract_info(f"https://www.youtube.com/watch?v={vid}", download=False)
+    return {"id": vid, "title": e.get("title"), "channel": e.get("channel") or e.get("uploader"),
+            "duration": e.get("duration"), "thumbnail": e.get("thumbnail") or f"https://i.ytimg.com/vi/{vid}/hqdefault.jpg"}
+
+
 def download(vid: str, out_dir, on_progress=None, on_meta=None, attempts=4):
     """Download best audio; returns (path, info).
 

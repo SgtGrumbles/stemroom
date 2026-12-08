@@ -215,6 +215,8 @@ async def commit_import(data,replace=None):
     metadata={'id':sid,'status':'processing','created':old['created'] if old else time.time(),
               'title':old.get('title') if old else data['title'],'artist':old.get('artist') if old else data['artist'],
               'thumbnail':old.get('thumbnail') if old else data.get('thumbnail'),'source':source}
+    if not replace and source.get('videoId') and data['body'].get('karaoke') is True:
+        metadata['karaoke']=True  # lyrics are in the video: the worker skips separation and lyrics
     if replace:
         staging=config.DATA/'replacements'/token
         target=staging/'songs'/sid;target.mkdir(parents=True,exist_ok=True)
