@@ -58,12 +58,17 @@ export function cropBars(v) {
 // mode 'karaoke': the video *is* the lyrics, so it is shown whole (no crop, no shade, letterboxed).
 export function StageVideo({ songId, mode, getTime, getRate, isPlaying }) {
   const crop = mode !== 'karaoke';
+  // The sync loop below is set up once, so it reads the clock through a ref: the display's
+  // isPlaying/getRate close over the room state of each render, and a stale one never sees a pause.
+  const clock = useRef(null);
+  clock.current = { getTime, getRate, isPlaying };
   const ref = useRef(null);
   const [ok, setOk] = useState(true);
   useEffect(() => {
     const t = setInterval(() => {
       const v = ref.current;
       if (!v || v.readyState < 2 || v.seeking) return;
+      const { getTime, getRate, isPlaying } = clock.current;
       const target = getTime(), rate = getRate(), playing = isPlaying();
       if (v.duration && target >= v.duration - 0.1) { if (!v.paused) v.pause(); return; }
       if (v.playbackRate !== rate) v.playbackRate = rate;
