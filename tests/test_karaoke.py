@@ -71,6 +71,8 @@ class KaraokeTests(unittest.TestCase):
              patch.object(library, 'check_fingerprint', return_value=None):
             r = self.guest.post('/api/queue', json={'videoId': 'plainVideo1', 'singers': 'Kim', 'karaoke': 'yes'})
         self.assertNotIn('karaoke', store.read_song(r.json()['songId']))
+        import shutil
+        shutil.rmtree(store.song_dir(r.json()['songId']))  # or test_library's startup backfill tries YouTube
 
     def test_03_worker_skips_separation(self):
         with patch.object(ytdl, 'download_video', side_effect=lambda vid, dest, h: dest.write_bytes(b'mp4')) as dv, \
@@ -95,6 +97,7 @@ class KaraokeTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'karaoke video'):
                 worker.task_process(SID, {'quality': 'best'})
         store.update_song(SID, status='ready')
+        (store.song_dir(SID) / f'video-{VID}.mp4').write_bytes(b'mp4')  # nothing for the startup backfill to fetch
 
     def test_05_karaoke_guards_and_info(self):
         self.assertEqual(self.host.post(f'/api/songs/{SID}/refine', json={'op': 'dereverb', 'stem': 'track'}).status_code, 400)
