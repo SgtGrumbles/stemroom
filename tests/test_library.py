@@ -221,5 +221,20 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(mix.json()['settings'],settings)
         settings['stems']['backing_harmony']['followLead']='false'
         self.assertEqual(self.client.post(f'/api/songs/{hsid}/mixes',json={'name':'Invalid link','settings':settings}).status_code,400)
+    def test_12_delete_song_removes_files_mixes_and_memberships(self):
+        dsid='yt-deleteme123'
+        store.write_song(dsid,{'id':dsid,'title':'Delete me','status':'ready','stems':[{'id':'lead'}],'source':{'type':'youtube','videoId':'deleteme123'}})
+        d=store.song_dir(dsid);(d/'stems').mkdir();(d/'stems'/'lead.opus').write_bytes(b'x');(d/'video-deleteme123.mp4').write_bytes(b'v')
+        mix=self.client.post(f'/api/songs/{dsid}/mixes',json={'name':'Mine','settings':{'master':.5}}).json()
+        c=self.client.post('/api/collections',json={'name':'Delete test'}).json()
+        self.client.put(f"/api/collections/{c['id']}/songs/{dsid}",json={'mixId':mix['id']})
+        entry=self.client.post(f'/api/library/{dsid}/queue',json={'singers':'Sam'}).json()
+        self.assertEqual(self.client.delete(f'/api/songs/{dsid}').status_code,409) # still queued
+        self.client.delete(f"/api/queue/{entry['id']}")
+        self.assertEqual(self.client.delete(f'/api/songs/{dsid}').status_code,200)
+        self.assertFalse(d.exists())
+        self.assertEqual(catalog.mixes(dsid),[])
+        self.assertEqual(self.client.get(f"/api/collections/{c['id']}/songs").json(),[])
+        self.assertNotIn(dsid,[s['id'] for s in self.client.get('/api/library').json()['songs']])
 
 if __name__=='__main__': unittest.main()

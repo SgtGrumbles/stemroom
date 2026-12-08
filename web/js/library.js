@@ -131,9 +131,11 @@ export function LibraryView() {
         ${s.replacementError && html`<span class="hint">Replacement failed. Original retained.</span>`}
         ${s.status==='error' && html`<span class="hint">${s.error}</span>`}
         <div class="row wrap" style="gap:6px"><button class="btn primary sm grow" disabled=${busy} onClick=${()=>add(s)}><${Icon} name="plus" size=${16}/>Queue</button><a class="btn sm" href=${`#/studio/${s.id}?mix=${mixFor(s)}`}>Studio</a></div>
-        <div class="row wrap" style="gap:6px"><button class="btn ghost sm" onClick=${()=>setManage(s)}>Collections${s.collections.length?` · ${s.collections.length}`:''}</button>
+        <div class="row wrap" style="gap:6px;align-items:center"><button class="btn ghost sm" onClick=${()=>setManage(s)}>Collections${s.collections.length?` · ${s.collections.length}`:''}</button>
           ${s.status==='error' && html`<button class="btn ghost sm" disabled=${busy} onClick=${()=>run(()=>api.post(`/api/songs/${s.id}/retry`))}>Retry</button>`}
           ${cid && html`<button class="icon-btn" aria-label=${`Move ${s.title} earlier`} disabled=${busy||members[0]?.songId===s.id} onClick=${()=>move(s,-1)}><${Icon} name="up" size=${16}/></button><button class="btn ghost sm" disabled=${busy} onClick=${()=>run(()=>api.del(`/api/collections/${cid}/songs/${s.id}`))}>Remove</button>`}
+          <button class="icon-btn ghost song-delete" type="button" disabled=${busy} aria-label=${`Delete ${s.title} from the library`} title="Delete song (stems, video, mixes)"
+            onClick=${()=>{if(confirm(`Delete “${s.title}” for good? Its stems, video, lyrics and saved mixes are removed; queuing it again means downloading and separating it again.`))run(()=>api.del(`/api/songs/${s.id}`));}}><${Icon} name="trash" size=${18}/></button>
         </div>
       </div>
     </article>`)}</div>

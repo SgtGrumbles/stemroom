@@ -7,6 +7,7 @@ replaced never shows the old video, and song.json is never written here (the wor
 """
 import asyncio
 import logging
+import shutil
 
 from . import config, store
 from .pipeline import ytdl
@@ -55,6 +56,8 @@ class Fetcher:
                 if p.parent.is_dir() and not p.exists():
                     await asyncio.to_thread(ytdl.download_video, p.stem.removeprefix("video-"), p, config.VIDEO_HEIGHT)
                     log.warning("Stage video ready: %s", p)
+                    if not (p.parent / "song.json").exists():  # song deleted while downloading
+                        shutil.rmtree(p.parent, ignore_errors=True)
             except Exception:  # noqa: BLE001
                 log.exception("Stage video unavailable for %s", p.parent.name)
                 self.failed.add(p)
