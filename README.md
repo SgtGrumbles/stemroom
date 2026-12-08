@@ -50,11 +50,11 @@ If you forget the password, clear the account on the server computer and set it 
 
 | Who | Opens | Can do |
 |---|---|---|
-| **Host** (logged in) | `http://<server>:8765/` | Everything: Queue, Studio, Stage, settings, library. The Stage page on the host's computer is the only thing that plays sound. |
-| **Guests** (no login) | `http://<server>:8765/#/join` (QR code on the Queue page and the Stage) | Search, paste a link or upload a song, see the queue and what's playing. Their songs go to the end of the queue with the song's default mix. |
+| **Host** (logged in) | `http://<server>:8765/#/queue` (printed when the server starts) | Everything: Queue, Studio, Stage, settings, library. The Stage page on the host's computer is the only thing that plays sound. |
+| **Guests** (no login) | `http://<server>:8765/` (QR code on the Queue page and the Stage; `#/join` also works) | Search, paste a link or upload a song, see the queue and what's playing. Their songs go to the end of the queue with the song's default mix. |
 | **TV display** (no login) | `http://<server>:8765/#/display` | Silent, read-only: lyrics, singers, up next and the music video, following the host's Stage. Click or press F for full screen. |
 
-Anything else a guest opens shows the host login. Each server route is host-only unless it is in
+Any host page a guest opens shows the host login, so the host logs in at `#/queue`. Each server route is host-only unless it is in
 `GUEST_ROUTES` (`server/app.py`). A host stays logged in for 30 days on that browser.
 
 Room layout used for parties:
@@ -62,7 +62,7 @@ Room layout used for parties:
 ```
 Server PC (separation)  ── LAN ──  MacBook: logged in, #/stage → Play (sound to the mixer/PA, singer's lyrics)
                                     TV browser: #/display (audience lyrics + video)
-                                    Phones: #/join (QR code)
+                                    Phones: / (QR code)
 ```
 
 If the TV's lyrics run ahead of or behind the sound (Bluetooth speakers, mixer latency), move
@@ -92,8 +92,8 @@ processing to finish or start Stemroom with `STEMROOM_DEVICE=cpu`.
 ```
 Browser (any device)                       Server (FastAPI, ./server)
 ──────────────────────                     ─────────────────────────────────────────────
-#/        Queue (host)   ─┐                REST + WebSocket room state (queue, now playing)
-#/join    Guests' phones ─┤                auth.py: host login; guests limited to GUEST_ROUTES
+#/queue   Queue (host)   ─┐                REST + WebSocket room state (queue, now playing)
+#/        Guests' phones ─┤                auth.py: host login; guests limited to GUEST_ROUTES
 #/display TV (silent)    ─┼─ WebSocket ──▶ jobs.py: one worker at a time (one GPU)
 #/studio  Mixer (host)   ─┤                   worker.py process <song>
 #/stage   Host only   ◀──┘ plays audio        1. yt-dlp download / uploaded file → wav

@@ -85,8 +85,8 @@ function ThemePicker() {
 
 async function logout() {
   try { await api.post('/api/logout'); } catch (e) { toast(e.message, true); }
+  await roleChanged();       // guest first, so "/" isn't redirected back to the Queue
   location.hash = '#/';
-  await roleChanged();
 }
 
 export function TopBar({ active, studioSong }) {
@@ -96,9 +96,9 @@ export function TopBar({ active, studioSong }) {
   try { studioLink = localStorage.getItem('stemroom.studio') || studioLink; } catch {}
   const guests = room ? new Set([...room.queue, ...(room.current ? [room.current] : [])].map((e) => e.addedBy).filter(Boolean)).size : 0;
   return html`<header class="topbar">
-    <a class="brand" href="#/"><${Logo} /><span>Stemroom</span></a>
+    <a class="brand" href="#/queue"><${Logo} /><span>Stemroom</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="#/" aria-current=${active === 'queue' ? 'page' : null}>Queue</a>
+      <a href="#/queue" aria-current=${active === 'queue' ? 'page' : null}>Queue</a>
       <a href="#/stage" aria-current=${active === 'stage' ? 'page' : null}>Stage</a>
       <a href=${studioLink} aria-current=${active === 'studio' ? 'page' : null}
          >Studio</a>

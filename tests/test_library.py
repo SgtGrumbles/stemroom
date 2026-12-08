@@ -48,7 +48,7 @@ class LibraryTests(unittest.TestCase):
         with patch.object(server, 'lan_ip', return_value='192.168.1.5'):
             info = self.client.get('/api/info').json()
         lan = f'http://192.168.1.5:{config.PORT}'
-        self.assertEqual(info, {'lanUrl': lan, 'joinUrl': f'{lan}/#/join', 'displayUrl': f'{lan}/#/display'})
+        self.assertEqual(info, {'lanUrl': lan, 'joinUrl': f'{lan}/', 'displayUrl': f'{lan}/#/display'})
 
     def test_01_migration_keeps_artwork_and_queue(self):
         song=self.client.get(f'/api/songs/{sid}').json()

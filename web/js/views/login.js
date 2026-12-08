@@ -11,7 +11,7 @@ function Shell({ title, children }) {
   </main>`;
 }
 
-const GuestLink = () => html`<p class="hint" style="margin: 0">Here to sing? <a href="#/join"><strong>Join as a guest →</strong></a></p>`;
+const GuestLink = () => html`<p class="hint" style="margin: 0">Here to sing? <a href="#/"><strong>Join as a guest →</strong></a></p>`;
 
 export function LoginView() {
   const [username, setUsername] = useState('');

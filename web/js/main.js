@@ -27,10 +27,14 @@ function App() {
     return () => removeEventListener('hashchange', h);
   }, []);
   const [name, arg] = route.parts;
+  // "/" is the guest page, so the bare address works for phones. A logged-in host there goes to the Queue;
+  // #/join always shows the guest page (old QR codes, or a host checking what guests see).
+  const join = name === 'join' || (!name && me?.role !== 'host');
+  useEffect(() => { if (!name && me?.role === 'host') location.replace('#/queue'); }, [name, me?.role]);
   // Pages without the TopBar drop the space reserved for it.
-  document.body.classList.toggle('no-shell', name === 'join' || name === 'display' || me?.role !== 'host');
+  document.body.classList.toggle('no-shell', join || name === 'display' || me?.role !== 'host');
   // The join page is open to everyone and has no TopBar.
-  if (name === 'join') {
+  if (join) {
     document.title = 'Join the party · Stemroom';
     return html`<${ConnectionNotice}/><${JoinView} /><${ImportDialog}/><${Toasts} />`;
   }

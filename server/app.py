@@ -84,6 +84,9 @@ async def lifespan(_app):
             fut.add_done_callback(lambda f:f.exception() if not f.cancelled() else None)
     video.fetcher.start()
     video.fetcher.backfill()  # songs added before Stage videos existed, or whose download failed last run
+    lan = f"http://{lan_ip()}:{config.PORT}"
+    print(f"\n  Host (queue):  http://localhost:{config.PORT}/#/queue\n  Guests:        {lan}/\n"
+          f"  TV display:    {lan}/#/display\n", flush=True)
     yield
     video.fetcher.stop()
     index_task.cancel()
@@ -181,7 +184,7 @@ async def get_state():
 @app.get("/api/info")
 async def info():
     lan_url = f"http://{lan_ip()}:{config.PORT}"
-    return {"lanUrl": lan_url, "joinUrl": f"{lan_url}/#/join", "displayUrl": f"{lan_url}/#/display"}
+    return {"lanUrl": lan_url, "joinUrl": f"{lan_url}/", "displayUrl": f"{lan_url}/#/display"}
 
 
 @app.post("/api/search")

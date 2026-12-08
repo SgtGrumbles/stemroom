@@ -259,7 +259,7 @@ export function StageView({ active }) {
       getTime=${() => engine.time()} getRate=${() => engine.rate} isPlaying=${() => engine.playing} />`}
     <div class=${'stage-top' + (hide ? ' idle-hide' : '')}>
       <div class="row" style="gap: 8px">
-        <a class="btn outline" href="#/"><${Icon} name="back" size=${18} />Queue</a>
+        <a class="btn outline" href="#/queue"><${Icon} name="back" size=${18} />Queue</a>
         <button class="icon-btn" type="button" aria-label="Full screen" title="Full screen (F)" onClick=${fullscreen}><${Icon} name="full" /></button>
       </div>
       ${singing && entry && html`<div class="stage-title">
