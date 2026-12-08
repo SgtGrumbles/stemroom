@@ -86,7 +86,7 @@ def song_summary(song):
     if not song:
         return None
     keys = ("id", "title", "artist", "duration", "thumbnail", "status", "error",
-            "source", "quality", "created", "key", "tempo", "hasLyrics", "lyricsSource", "assetVersion", "replacementError")
+            "source", "quality", "created", "key", "tempo", "hasLyrics", "lyricsSource", "assetVersion", "replacementError", "karaoke")
     return {k: song.get(k) for k in keys}
 
 

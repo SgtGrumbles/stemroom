@@ -55,7 +55,9 @@ export function cropBars(v) {
 // The song's muted music video behind the lyrics (downloaded by the server; 404 = plain background).
 // The caller supplies the clock (Stage: the audio engine; display: the host's reported position):
 // the video follows its speed and is pulled back when it drifts.
+// mode 'karaoke': the video *is* the lyrics, so it is shown whole (no crop, no shade, letterboxed).
 export function StageVideo({ songId, mode, getTime, getRate, isPlaying }) {
+  const crop = mode !== 'karaoke';
   const ref = useRef(null);
   const [ok, setOk] = useState(true);
   useEffect(() => {
@@ -71,11 +73,11 @@ export function StageVideo({ songId, mode, getTime, getRate, isPlaying }) {
     }, 250);
     return () => clearInterval(t);
   }, []);
-  useEffect(() => (ref.current ? cropBars(ref.current) : undefined), [ok]);
+  useEffect(() => (crop && ref.current ? cropBars(ref.current) : undefined), [ok, crop]);
   if (!ok) return null;
   return html`<div class=${'stage-video ' + mode} aria-hidden="true">
     <video ref=${ref} muted playsinline preload="auto" src=${appUrl(`/media/${songId}/video.mp4`)} onError=${() => setOk(false)}></video>
-    <div class="stage-video-shade"></div>
+    ${crop && html`<div class="stage-video-shade"></div>`}
   </div>`;
 }
 

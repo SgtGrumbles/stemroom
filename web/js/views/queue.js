@@ -67,7 +67,7 @@ function QueueRow({ entry, index, room, drag, current = false }) {
     <span class="num">${num}</span>
     <${Thumb} src=${song.thumbnail} sm />
     <div class="grow stack" style="gap: 2px; flex: 1 1 140px; min-width: 0">
-      <span class="title ellipsis">${song.title || 'Loading…'}</span>
+      <span class="title ellipsis">${song.title || 'Loading…'}</span>${song?.karaoke && html`<span class="pill karaoke" title="Karaoke video: lyrics are in the video, no separation">Karaoke</span>`}
       <span class="sub ellipsis">${song.artist || ''}${entry.mixName ? ` · ${entry.mixName}` : ''}${song.status === 'error' ? ` · ${song.error}` : ''}</span>
     </div>
     ${editing ? html`<${SingersEditor} entry=${entry} onDone=${() => setEditing(false)} />`

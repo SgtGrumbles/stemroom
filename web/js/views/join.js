@@ -52,7 +52,7 @@ export function JoinView() {
           return html`<li class=${'qrow' + (mine(e) ? ' mine' : '')} style="flex-wrap: nowrap">
             <span class="num">${i + 1}</span>
             <div class="stack grow" style="gap: 2px">
-              <span class="ellipsis" style="font-weight: 600">${s.title || 'Getting it ready…'}</span>
+              <span class="ellipsis" style="font-weight: 600">${s.title || 'Getting it ready…'}</span>${s?.karaoke && html`<span class="pill karaoke" title="Karaoke video: lyrics are in the video, no separation">Karaoke</span>`}
               <span class="muted ellipsis" style="font-size: 13px">${singersLabel(e.singers)}${s.status === 'processing' ? ' · preparing' : ''}</span>
             </div>
             <${Avatars} names=${e.singers} duetColors />

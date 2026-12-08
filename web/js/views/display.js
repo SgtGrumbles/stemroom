@@ -101,12 +101,13 @@ export function DisplayView() {
   const isPlaying = () => room.stage?.status === 'playing';
   const next = room.queue[0];
   const nextSong = next && room.songs[next.songId];
-  const videoMode = room.settings.video || 'dim';
+  const karaoke = !!song?.karaoke;   // the video has the lyrics: show it whole, no lyrics or top bar over it
+  const videoMode = karaoke ? 'karaoke' : room.settings.video || 'dim';
   const showVideo = singing && videoMode !== 'off' && song?.source?.type === 'youtube';
 
   return html`<div class="stage display">
     ${showVideo && html`<${StageVideo} key=${entry.id} songId=${entry.songId} mode=${videoMode} getTime=${getTime} getRate=${getRate} isPlaying=${isPlaying} />`}
-    <div class="stage-top">
+    ${!(singing && karaoke) && html`<div class="stage-top">
       <span></span>
       ${singing && html`<div class="stage-title">
         <span class="who"><${Names} singers=${entry.singers} /> ${entry.singers.length > 1 ? 'are' : 'is'} singing</span>
@@ -119,8 +120,9 @@ export function DisplayView() {
           <span class="ellipsis" style="font-weight: 600; font-size: 16px">${nextSong?.title || '…'}</span>
         </div>
       </div>` : html`<span></span>`}
-    </div>
-    ${singing ? html`<${LyricsView} lyrics=${stageLyrics(data, entry)} sections=${data.sections || []} singers=${entry.singers}
+    </div>`}
+    ${singing && karaoke ? html`<div class="karaoke-space"></div>`
+      : singing ? html`<${LyricsView} lyrics=${stageLyrics(data, entry)} sections=${data.sections || []} singers=${entry.singers}
         getTime=${getTime} getRate=${getRate} playing=${stage.status === 'playing'} />`
       : html`<${Waiting} room=${room} entry=${entry} song=${song} />`}
   </div>`;

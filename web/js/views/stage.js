@@ -251,7 +251,9 @@ export function StageView({ active }) {
   const sections = data?.sections || [];
   const hasBacking = data?.song?.stems?.some((s) => s.id === 'backing');
 
-  const videoMode = room.settings.video || 'dim';
+  // Karaoke-ready songs: the video has the lyrics, so it always shows, whole, instead of our lyrics.
+  const karaoke = !!song?.karaoke;
+  const videoMode = karaoke ? 'karaoke' : room.settings.video || 'dim';
   const showVideo = singing && data && videoMode !== 'off' && song?.source?.type === 'youtube';
 
   return html`<div class=${'stage' + (hide ? ' hide-cursor' : '')}>
@@ -275,7 +277,8 @@ export function StageView({ active }) {
       </div>` : html`<span></span>`}
     </div>
 
-    ${singing && data ? html`<${LyricsView} lyrics=${stageLyrics} sections=${sections} singers=${entry.singers} getTime=${() => engine.time()} getRate=${() => engine.rate} playing=${phase === 'playing'} />`
+    ${singing && data && karaoke ? html`<div class="karaoke-space"></div>`
+      : singing && data ? html`<${LyricsView} lyrics=${stageLyrics} sections=${sections} singers=${entry.singers} getTime=${() => engine.time()} getRate=${() => engine.rate} playing=${phase === 'playing'} />`
       : html`<${Splash} room=${room} entry=${entry} song=${song} phase=${phase} loadPct=${loadPct} countdown=${countdown} onStart=${start} />`}
 
     ${entry && (singing || phase === 'ready') && html`<div class=${'stage-bottom' + (singing ? ' overlay' : '') + (hide ? ' idle-hide' : '')}>
@@ -293,15 +296,15 @@ export function StageView({ active }) {
       <section class="dock" aria-label="Singer controls">
         <button class="icon-btn play lg" type="button" aria-label=${phase === 'playing' ? 'Pause' : 'Play'} onClick=${toggle}>
           <${Icon} name=${phase === 'playing' ? 'pause' : 'play'} size=${22} /></button>
-        <button class="icon-btn" type="button" aria-label="Replay the last line" onClick=${replayLine} disabled=${!singing}><${Icon} name="replay" /></button>
+        <button class="icon-btn" type="button" aria-label="Replay the last line" onClick=${replayLine} disabled=${!singing || karaoke}><${Icon} name="replay" /></button>
         <span class="divider"></span>
-        <div class="ctl" style="width: 220px">
+        ${!karaoke && html`<div class="ctl" style="width: 220px">
           <div class="kv"><label class="ctl-label" for="st-guide">Guide vocal</label>
             <span class="mono" style="font-size: 13px; color: var(--amber)">${entry.guide === 0 ? 'Off' : `${Math.round(entry.guide * 100)}%`}</span></div>
           <input id="st-guide" type="range" min="0" max="100" value=${Math.round(entry.guide * 100)}
             onInput=${(e) => engine.applyMix(computeGains(data.song, entry.mixSnapshot || data.mix, { ...entry, guide: e.target.value / 100 }), entry.mixSnapshot?.master ?? 1)}
             onChange=${(e) => patch({ guide: e.target.value / 100 })} />
-        </div>
+        </div>`}
         <div class="ctl center"><span class="ctl-label">Key</span>
           <${Stepper} label="key" value=${entry.key} format=${fmtKey} min=${-7} max=${7}
             onDown=${() => patch({ key: entry.key - 1 })} onUp=${() => patch({ key: entry.key + 1 })} /></div>
