@@ -298,7 +298,6 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
 .qrow.dragging { opacity: .5; }
 .qrow.drop-above { box-shadow: 0 -3px 0 var(--amber); }
 .qrow.current { border-color: var(--amber); background: var(--amber-soft); }
-.qrow.current.drop-target { outline: 3px solid var(--amber); outline-offset: 2px; }
 .qrow .fixed-slot { color: var(--amber); display: grid; place-items: center; width: 28px; height: 44px; }
 .qrow .current-label { align-items: center; gap: 4px; }
 .qrow .grip { cursor: grab; color: var(--dim); display: grid; place-items: center; width: 28px; height: 44px; background: none; border: 0; padding: 0; }

@@ -54,7 +54,7 @@ function QueueRow({ entry, index, room, drag, current = false }) {
   const setKey = (k) => api.patch(`/api/queue/${entry.id}`, { key: clamp(k, -7, 7) });
   const remove = () => api.del(`/api/queue/${entry.id}`).catch((e) => toast(e.message, true));
   const over = drag.overId === entry.id && drag.dragId && drag.dragId !== entry.id;
-  return html`<li class=${'qrow' + (current ? ' current' + (over ? ' drop-target' : '') : (drag.dragId === entry.id ? ' dragging' : '') + (over ? ' drop-above' : ''))}
+  return html`<li class=${'qrow' + (current ? ' current' + (over ? ' drop-above' : '') : (drag.dragId === entry.id ? ' dragging' : '') + (over ? ' drop-above' : ''))}
       value=${String(current ? 0 : index + 1)}
       draggable=${!current}
       onDragStart=${(e) => { if (current) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = 'move'; drag.start(entry.id); }}
