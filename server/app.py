@@ -18,7 +18,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from . import config, store, catalog, video
+from . import auth, config, store, catalog, video
 from . import library as lib
 from .jobs import Jobs
 from .pipeline import lyrics as lyr
@@ -533,6 +533,7 @@ async def index():
 
 lib.configure(room,jobs,push_state,broadcast,_enqueue)
 app.include_router(lib.router)
+app.include_router(auth.router)
 
 app.mount("/", StaticFiles(directory=config.WEB), name="web")
 

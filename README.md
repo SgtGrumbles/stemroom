@@ -35,6 +35,17 @@ Environment knobs:
 | `STEMROOM_DEVICE` | `auto` | `cpu` keeps the GPU completely free (see below) |
 | `STEMROOM_DATA` | `./data` | songs, models, exports |
 
+### Host account
+
+The first time you open <http://localhost:8765> on the server computer, Stemroom asks you to
+create the host account (username and password). It can only be created from that computer.
+If you forget the password, clear the account on the server computer and set it up again:
+
+```bash
+.venv/bin/python -m server.auth reset          # macOS / Linux
+.venv\Scripts\python -m server.auth reset       # Windows
+```
+
 ### GPU use
 
 Separation runs in a short-lived worker process per song, keeping model loading

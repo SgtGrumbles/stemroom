@@ -44,6 +44,9 @@ def initialize():
             data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS documents(key TEXT PRIMARY KEY, data TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS imports(token TEXT PRIMARY KEY, data TEXT NOT NULL);
+        CREATE TABLE IF NOT EXISTS host(id INTEGER PRIMARY KEY CHECK(id=1), username TEXT NOT NULL,
+            salt BLOB NOT NULL, hash BLOB NOT NULL, created REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS sessions(token_hash TEXT PRIMARY KEY, created REAL NOT NULL, expires REAL NOT NULL);
         ''')
 
 def upsert(song):
