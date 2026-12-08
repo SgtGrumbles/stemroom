@@ -10,7 +10,7 @@ const songOf = (room, e) => room?.songs?.[e?.songId] || {};
 function StatusCell({ song, job }) {
   if (job) {
     const pct = Math.round((job.progress || 0) * 100);
-    return html`<span class="stack" style="gap: 6px; width: 140px">
+    return html`<span class="stack" style="gap: 6px; width: 100%">
       <span style="font-size: 13px" class="muted ellipsis">${job.state === 'queued' ? 'Waiting…' : `${pct}%`}</span>
       <span class="bar thin"><div style=${{ width: `${pct}%` }}></div></span>
     </span>`;
@@ -72,14 +72,14 @@ function QueueRow({ entry, index, room, drag, current = false }) {
     </div>
     ${editing ? html`<${SingersEditor} entry=${entry} onDone=${() => setEditing(false)} />`
       : html`<button class="who-chip" type="button" onClick=${() => setEditing(true)} aria-label=${`Singers: ${singersLabel(entry.singers)}. Change`}>
-          <${Avatars} names=${entry.singers} duetColors />${singersLabel(entry.singers)}</button>`}
-    <span class="row" style="gap: 4px" role="group" aria-label="Key for this singer">
+          <${Avatars} names=${entry.singers} duetColors /><span class="ellipsis">${singersLabel(entry.singers)}</span></button>`}
+    <span class="row key-group" style="gap: 4px" role="group" aria-label="Key for this singer">
       <button class="icon-btn ghost" type="button" aria-label="Lower key" onClick=${() => setKey(entry.key - 1)}><${Icon} name="minus" size=${16} /></button>
       <span class="chip" style="min-width: 64px; justify-content: center">Key ${fmtKey(entry.key)}</span>
       <button class="icon-btn ghost" type="button" aria-label="Raise key" onClick=${() => setKey(entry.key + 1)}><${Icon} name="plus" size=${16} /></button>
     </span>
     <span class="status">${current ? html`<span class="stack current-label"><span class="pill live">Current song</span></span>` : html`<${StatusCell} song=${song} job=${job} />`}</span>
-    ${!current && html`<span style="position: relative">
+    ${current ? html`<span class="menu-slot" aria-hidden="true"></span>` : html`<span style="position: relative">
       <button class="icon-btn ghost" type="button" aria-label=${`More options for ${song.title || 'this song'}`} aria-expanded=${menu} onClick=${() => setMenu(!menu)}><${Icon} name="more" /></button>
       ${menu && html`<${RowMenu} entry=${entry} song=${song} onClose=${() => setMenu(false)} onEditSingers=${() => setEditing(true)} />`}
     </span>`}
