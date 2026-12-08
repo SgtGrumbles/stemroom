@@ -1,4 +1,7 @@
 # Start Stemroom on every interface so the MacBook and phones on the LAN can reach it.
+# Once, as administrator, open the port for Private networks (and set the network profile to Private):
+#   New-NetFirewallRule -DisplayName "Stemroom" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private
+# First run: open http://localhost:8765 on this PC to create the host account.
 # Copy this file to D:\stemroom\start.ps1 or run it from app\scripts\windows; both work.
 #   $env:STEMROOM_PORT = 8765    port (default 8765)
 $here = $PSScriptRoot
