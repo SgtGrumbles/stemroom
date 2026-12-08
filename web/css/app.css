@@ -526,6 +526,9 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
 /* App shell: the numbered navigation remains available in every view. */
 :root { --shell-height: 88px; }
 body { padding-top: var(--shell-height); }
+/* Join, login and setup pages have no TopBar. */
+body.no-shell { padding-top: 0; }
+body.no-shell .modal-shade { inset: 0; }
 .topbar { position: fixed; inset: 0 0 auto; height: var(--shell-height); z-index: 100; padding: 14px clamp(16px,3vw,44px); background: color-mix(in srgb, var(--bg) 98%, transparent); border-bottom: 1px solid var(--line); flex-wrap: nowrap; box-sizing: border-box; }
 .topbar .nav { flex-shrink: 0; }
 .topbar-actions { display: flex; align-items: center; gap: 12px; flex-shrink: 0; }

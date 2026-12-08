@@ -1,5 +1,5 @@
 import { html, useState, useEffect, useRef } from './lib.js';
-import { api, bus, useBus, toast } from './api.js';
+import { api, bus, useBus, toast, useMe } from './api.js';
 import { Icon, Thumb } from './ui.js';
 
 export function currentCollection() { try { return localStorage.getItem('stemroom.collection') || ''; } catch { return ''; } }
@@ -35,6 +35,7 @@ export function ImportDialog() {
   const [pending,setPending]=useState([]);
   const [busy,setBusy]=useState(false);
   const [mixId,setMixId]=useState('');
+  const host=useMe()?.role==='host';  // guests always get the default mix and can't replace audio
   useBus('duplicate-import', m => setPending(xs=>[...xs,m]),[]);
   const item=pending[0], data=item?.result;
   useEffect(()=>setMixId(data?.song?.defaultMixId || ''),[data?.token]);
@@ -51,11 +52,11 @@ export function ImportDialog() {
   };
   return html`<${Modal} title=${data.exact ? 'Already in your library' : 'Is this the same recording?'} onClose=${()=>choose('cancel')}>
     <div class="duplicate-song"><${Thumb} src=${s.thumbnail} /><div class="stack"><strong>${s.title}</strong><span class="muted">${s.artist}</span><span class="hint">${data.reason}</span></div></div>
-    <p class="hint">${s.mixes.length} saved ${s.mixes.length===1?'mix':'mixes'}${s.collections.length ? ` · In ${s.collections.map(c=>c.name).join(', ')}` : ' · All songs'}</p>
-    <label class="stack">Use this mix<select class="input" value=${mixId} onChange=${e=>setMixId(e.target.value)}>${s.mixes.map(m=>html`<option value=${m.id}>${m.name}</option>`)}</select></label>
+    ${host && html`<p class="hint">${s.mixes.length} saved ${s.mixes.length===1?'mix':'mixes'}${s.collections.length ? ` · In ${s.collections.map(c=>c.name).join(', ')}` : ' · All songs'}</p>`}
+    ${host && html`<label class="stack">Use this mix<select class="input" value=${mixId} onChange=${e=>setMixId(e.target.value)}>${s.mixes.map(m=>html`<option value=${m.id}>${m.name}</option>`)}</select></label>`}
     <button class="btn primary" disabled=${busy} onClick=${()=>choose('reuse')}>Use existing song</button>
-    <button class="btn" disabled=${busy} onClick=${()=>choose('replace')}>Replace source audio</button>
-    <span class="hint">Replacement keeps this song’s cover, collections and saved mixes. The existing audio stays available while the replacement is prepared. Queued performances keep their original source.</span>
+    ${host && html`<button class="btn" disabled=${busy} onClick=${()=>choose('replace')}>Replace source audio</button>
+    <span class="hint">Replacement keeps this song’s cover, collections and saved mixes. The existing audio stays available while the replacement is prepared. Queued performances keep their original source.</span>`}
     ${!data.exact && html`<button class="btn" disabled=${busy} onClick=${()=>choose('separate')}>Different recording — keep both</button>`}
     <button class="btn ghost" disabled=${busy} onClick=${()=>choose('cancel')}>Cancel</button>
   </${Modal}>`;

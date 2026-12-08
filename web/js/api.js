@@ -11,6 +11,8 @@ async function request(method, path, body, isForm) {
   const r = await fetch(appUrl(path), opts);
   let data = null;
   try { data = await r.json(); } catch { /* empty body */ }
+  // A host-only call without a valid session (e.g. it expired): re-check who we are.
+  if (r.status === 401 && data?.detail === 'Host login required') bus.dispatchEvent(new CustomEvent('auth-required'));
   if (!r.ok) throw new Error(data?.detail || `${r.status} ${r.statusText}`);
   return data;
 }
@@ -84,6 +86,33 @@ export function claimPlayer(takeover = false) {
     claimWaiter = { resolve, reject };
     socket.send(JSON.stringify({ type: 'claim', takeover }));
   });
+}
+
+// ---------------------------------------------------------------- who am I (host or guest)
+
+let me = null;  // {role: 'host'|'guest', setupNeeded, setupAllowed}
+
+export async function loadMe() {
+  try { me = await request('GET', '/api/me'); }
+  catch { me = me || { role: 'guest', setupNeeded: false, setupAllowed: false }; }
+  notify();
+  return me;
+}
+
+/** After login/logout: refresh the role and reconnect so the server sees the new cookie on the socket. */
+export async function roleChanged() {
+  await loadMe();
+  socket?.close();
+}
+
+export function useMe() {
+  const [, force] = useState(0);
+  useEffect(() => {
+    const f = () => force((x) => x + 1);
+    subs.add(f);
+    return () => subs.delete(f);
+  }, []);
+  return me;
 }
 
 export function useRoom() {

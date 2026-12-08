@@ -183,9 +183,13 @@ function TvHelp() {
   const [info, setInfo] = useState(null);
   useEffect(() => { if (open && !info) api.get('/api/info').then(setInfo); }, [open]);
   return html`<button class="btn line" type="button" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="tv" size=${18} />Put the stage on the TV</button>
-    ${open && html`<div style="font-size: 15px; line-height: 1.5">
-      Open <strong class="mono">${info ? `${info.lanUrl}/#/stage` : '…'}</strong> in the TV's browser, or plug this laptop into the TV and open the Stage in a full-screen window.
-      Choose Play on this screen to designate the playback device. Other screens act as remotes.
+    ${open && html`<div class="stack" style="gap: 10px; font-size: 15px; line-height: 1.5">
+      <span><strong>Sound:</strong> this computer plays it. Open Stage here and tap Play.</span>
+      <span><strong>TV:</strong> open this address in the TV's browser. It shows the lyrics, singers and video, silently, and needs no login.</span>
+      ${info && html`<div class="row" style="gap: 14px; align-items: center">
+        <${QR} text=${info.displayUrl} size=${96} label="QR code for the TV display page" />
+        <strong class="mono" style="word-break: break-all">${info.displayUrl}</strong>
+      </div>`}
     </div>`}`;
 }
 

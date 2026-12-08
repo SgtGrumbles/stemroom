@@ -1,6 +1,6 @@
 // Shared UI pieces: icons, top bar, avatars, small controls, toasts, QR codes.
 import { html, useEffect, useState, useRef, useMemo, initials, SINGER_COLORS } from './lib.js';
-import { bus, useRoom } from './api.js';
+import { api, bus, roleChanged, toast, useRoom } from './api.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { appUrl } from './urls.mjs';
 
@@ -83,6 +83,12 @@ function ThemePicker() {
   </div>`;
 }
 
+async function logout() {
+  try { await api.post('/api/logout'); } catch (e) { toast(e.message, true); }
+  location.hash = '#/';
+  await roleChanged();
+}
+
 export function TopBar({ active, studioSong }) {
   const { room, connected } = useRoom();
   const songId = studioSong || room?.current?.songId;
@@ -100,7 +106,8 @@ export function TopBar({ active, studioSong }) {
     <div class="topbar-actions"><div class="room-chip" title=${connected ? 'Connected' : 'Reconnecting…'}>
       <span class=${'live-dot' + (connected ? '' : ' off')}></span>
       ${connected ? html`Live · ${guests} ${guests === 1 ? 'guest' : 'guests'}` : 'Reconnecting…'}
-    </div><${ThemePicker}/></div>
+    </div><${ThemePicker}/>
+    <button class="btn ghost sm logout" type="button" title="Log out of the host account" onClick=${logout}>Log out</button></div>
   </header>`;
 }
 
