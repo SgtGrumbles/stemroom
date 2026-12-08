@@ -53,16 +53,18 @@ function QueueRow({ entry, index, room, drag, current = false }) {
   const [editing, setEditing] = useState(false);
   const setKey = (k) => api.patch(`/api/queue/${entry.id}`, { key: clamp(k, -7, 7) });
   const remove = () => api.del(`/api/queue/${entry.id}`).catch((e) => toast(e.message, true));
+  // The current song is 1; upcoming songs follow it (or start at 1 when nothing is on stage).
+  const num = current ? 1 : index + (room.current ? 2 : 1);
   const over = drag.overId === entry.id && drag.dragId && drag.dragId !== entry.id;
   return html`<li class=${'qrow' + (current ? ' current' + (over ? ' drop-above' : '') : (drag.dragId === entry.id ? ' dragging' : '') + (over ? ' drop-above' : ''))}
-      value=${String(current ? 0 : index + 1)}
+      value=${String(num)}
       draggable=${!current}
       onDragStart=${(e) => { if (current) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = 'move'; drag.start(entry.id); }}
       onDragOver=${(e) => { if (!drag.dragId) return; e.preventDefault(); drag.over(entry.id); }}
       onDrop=${(e) => { if (!drag.dragId) return; e.preventDefault(); current ? drag.dropOnCurrent() : drag.drop(entry.id); }}
       onDragEnd=${drag.end}>
     <span class=${current ? 'fixed-slot' : 'grip'} aria-hidden="true"><${Icon} name=${current ? 'mic' : 'grip'} size=${18} /></span>
-    <span class="num">${current ? 0 : index + 1}</span>
+    <span class="num">${num}</span>
     <${Thumb} src=${song.thumbnail} sm />
     <div class="grow stack" style="gap: 2px; flex: 1 1 140px; min-width: 0">
       <span class="title ellipsis">${song.title || 'Loading…'}</span>
@@ -280,7 +282,7 @@ export function QueueView() {
             <h2>Up next</h2>
             <span class="muted" style="font-size: 15px">${room.queue.length ? `${room.queue.length} ${room.queue.length === 1 ? 'song' : 'songs'} · about ${minutes} min · drag to reorder` : 'Nothing queued yet'}</span>
           </div>
-          ${(room.current || room.queue.length > 0) && html`<ol class="qlist" start=${room.current ? 0 : 1} aria-label="Current song and upcoming queue">
+          ${(room.current || room.queue.length > 0) && html`<ol class="qlist" start="1" aria-label="Current song and upcoming queue">
             ${room.current && html`<${QueueRow} key=${room.current.id} entry=${room.current} room=${room} drag=${drag} current />`}
             ${room.queue.map((e, i) => html`<${QueueRow} key=${e.id} entry=${e} index=${i} room=${room} drag=${drag} />`)}
           </ol>`}
