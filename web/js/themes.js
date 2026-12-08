@@ -7,8 +7,8 @@
     { id: 'ocean', name: 'Fiery Ocean', description: 'Deep blue & a spark of crimson', background: '#001E2D', colors: ['#780000', '#C1121F', '#FDF0D5', '#003049', '#669BBC'] },
     { id: 'duet', name: 'Ocean Duet', description: 'Deep blue with a blue & a pink singer', background: '#001E2D', colors: ['#003049', '#6FB8F2', '#FDF0D5', '#F59AC8', '#C1121F'] },
   ];
-  const valid = id => themes.some(theme => theme.id === id) ? id : 'olive';
-  const read = () => { try { return valid(localStorage.getItem(key)); } catch { return 'olive'; } };
+  const valid = id => themes.some(theme => theme.id === id) ? id : 'duet';
+  const read = () => { try { return valid(localStorage.getItem(key)); } catch { return 'duet'; } };
   const apply = id => {
     id = valid(id);
     document.documentElement.dataset.theme = id;
