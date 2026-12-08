@@ -77,11 +77,11 @@ function QueueRow({ entry, index, room, drag, current = false }) {
       <button class="icon-btn ghost" type="button" aria-label="Raise key" onClick=${() => setKey(entry.key + 1)}><${Icon} name="plus" size=${16} /></button>
     </span>
     <span class="status">${current ? html`<span class="stack current-label"><span class="pill live">Current song</span></span>` : html`<${StatusCell} song=${song} job=${job} />`}</span>
-    <button class="icon-btn ghost" type="button" aria-label=${`Remove ${song.title || 'this song'} from the queue`} title="Remove from queue" onClick=${remove}><${Icon} name="trash" size=${18} /></button>
     ${!current && html`<span style="position: relative">
       <button class="icon-btn ghost" type="button" aria-label=${`More options for ${song.title || 'this song'}`} aria-expanded=${menu} onClick=${() => setMenu(!menu)}><${Icon} name="more" /></button>
       ${menu && html`<${RowMenu} entry=${entry} song=${song} onClose=${() => setMenu(false)} onEditSingers=${() => setEditing(true)} />`}
     </span>`}
+    <button class="icon-btn ghost" type="button" aria-label=${`Remove ${song.title || 'this song'} from the queue`} title="Remove from queue" onClick=${remove}><${Icon} name="trash" size=${18} /></button>
   </li>`;
 }
 
