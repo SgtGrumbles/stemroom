@@ -31,6 +31,8 @@
   --singer-1: #B7C78B;
   --singer-2: #E49B65;
   --singer-all: #FEFAE0;
+  /* Fill for the word being sung in solo songs. */
+  --lyric-fill: var(--amber);
   /* Vivid fills for the word being sung on the current line (unsung words are white). */
   --singer-0-fill: #FFA733;
   --singer-1-fill: #A8E04A;
@@ -103,14 +105,16 @@
   --action-hover: #DA2633;
   --cta-button: #780000;
   --danger-soft: #42232D;
-  --singer-0: #85B5D3;
-  --singer-1: #F1CA90;
-  --singer-2: #F18A92;
-  --singer-all: #FDF0D5;
-  --singer-0-fill: #4FB0FF;
-  --singer-1-fill: #FFC247;
-  --singer-2-fill: #FF5C6C;
-  --singer-all-fill: #A6FF5C;
+  /* Singer 1 (and solo songs) green, singer 2 pink, Both blue. */
+  --lyric-fill: #A6FF5C;
+  --singer-0: #BCE59A;
+  --singer-1: #F59AC8;
+  --singer-2: #F1CA90;
+  --singer-all: #85B5D3;
+  --singer-0-fill: #A6FF5C;
+  --singer-1-fill: #FF5FB0;
+  --singer-2-fill: #FFC247;
+  --singer-all-fill: #4FB0FF;
 }
 
 /* Fiery Ocean with a blue singer 1 and a pink singer 2 (Both fills purple). */

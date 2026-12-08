@@ -51,7 +51,7 @@ function Line({ line, cls, part, singers, duet }) {
   if (!line) return html`<p class=${'lyric ' + cls} aria-hidden="true"> </p>`;
   // Like KTVibes: unsung words on the current line are white and fill with a vivid colour as they're sung
   // (the singer's fill in duets), so the wipe is easy to follow. Other duet lines show the singer's colour (--part).
-  const sung = duet ? partFill(part) : 'var(--amber)';
+  const sung = duet ? partFill(part) : 'var(--lyric-fill)';
   const unsung = duet ? '#FFFFFF' : 'var(--cream)';
   return html`<p class=${'lyric ' + cls + (duet ? ' duet' : '')}>
     ${duet && html`<span class="tag" style=${{ color: partColor(part) }}>${partLabel(part, singers)}</span>`}
