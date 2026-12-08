@@ -12,7 +12,7 @@ Environment=STEMROOM_DATA=/var/lib/stemroom
 Environment=STEMROOM_DEVICE=cpu
 Environment=STEMROOM_PORT=8765
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/srv/stemroom/.venv/bin/python -m uvicorn server.app:app --host 127.0.0.1 --port 8765 --proxy-headers --forwarded-allow-ips=127.0.0.1
+ExecStart=/srv/stemroom/.venv/bin/python -m uvicorn server.app:app --host 0.0.0.0 --port 8765
 Restart=on-failure
 RestartSec=5
 StateDirectory=stemroom

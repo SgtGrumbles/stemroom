@@ -2,26 +2,7 @@
 
 Party karaoke built on stem separation. Paste a YouTube link (or search, or drop a file), and Stemroom splits the song into lead vocals, backing vocals, drums, bass, guitar, piano and everything else, finds synced lyrics, times every word against the isolated vocal, and puts it on a big screen with live key, speed and guide-vocal controls. Guests add songs from their phones.
 
-[Website](https://tylergriffith.us/stemroom/) · [GitHub Pages](https://tyler-the-griffith.github.io/stemroom/) · [Source](https://github.com/tyler-the-griffith/stemroom)
-
-## Website and online app
-
-The website in `docs/` is Stemroom's public entry point, hosted on the portfolio
-and mirrored on GitHub Pages. Both links open the Queue directly through a
-public HTTPS tunnel to the host computer. Anyone can join without signing in
-and has full control of the shared library and player. The computer and tunnel must remain
-running. A tunnel restart changes its URL, which must be updated in both entry
-pages. `scripts/set-room.py` rebuilds the redirect when the address changes.
-GitHub Pages cannot run
-Python, FFmpeg, model inference, or the shared library database.
-
-The app is a shared room and has no account or role system. Its current public
-mode is intentional: every visitor can upload, download, replace, and delete
-songs, change mixes, and control playback. The tunnel helper also supports
-email-restricted rooms when private access is wanted.
-See [online hosting](HOSTING.md) for operation and access details.
-
-Only source, tests, documentation, and the public website belong in this
+Only source, tests and documentation belong in this
 repository. Songs, cover files, lyrics, mixes, party history, exports, model
 weights, virtual environments, credentials, and backups stay in ignored local
 storage. Back up `data/` separately to preserve the library.
@@ -44,7 +25,7 @@ using `192.168.1.x`:
 sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp
 ```
 
-An outbound tunnel does not need an inbound router port-forward.
+Stemroom is meant for the local network only: no tunnel, no HTTPS, no separately hosted frontend.
 
 Environment knobs:
 
@@ -53,8 +34,6 @@ Environment knobs:
 | `STEMROOM_PORT` | `8765` | |
 | `STEMROOM_DEVICE` | `auto` | `cpu` keeps the GPU completely free (see below) |
 | `STEMROOM_DATA` | `./data` | songs, models, exports |
-| `STEMROOM_PUBLIC_URL` | unset | canonical website URL used by QR codes |
-| `STEMROOM_FRONTEND_ORIGINS` | unset | comma-separated frontend origins allowed to call a separately hosted backend |
 
 ### GPU use
 
@@ -110,7 +89,7 @@ current stems until the next performance or page refresh.
 ## Setup from scratch
 
 ```bash
-git clone https://github.com/tyler-the-griffith/stemroom.git
+git clone https://github.com/SgtGrumbles/stemroom.git
 cd stemroom
 python3 -m venv .venv
 .venv/bin/pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
@@ -139,7 +118,7 @@ The browser libraries (Preact, htm, qrcode-generator, Signalsmith Stretch) are v
 
 ## Notes
 
-- Use recordings you have permission to process and share. Imports and separated stems stay on the backend's disk; people granted access to the online room can access that library.
+- Use recordings you have permission to process and share. Imports and separated stems stay on the server's disk.
 - Every processed song is cached in `data/songs/<id>`. Reuse it from All songs or a collection without reprocessing.
 
 ## Library, collections and mixes
@@ -197,22 +176,16 @@ They use temporary data and do not touch the live library or run separation mode
 
 ## Development
 
-The Python API is in `server/`, the Preact app in `web/`, and the GitHub Pages
-entry point in `docs/`. No frontend package installation is needed.
-
-The browser app can be hosted separately from the Python server. See
-[static frontend and Cloudflare backend](deploy/cloudflare/README.md) for the
-build command, allowed frontend origins, and permanent tunnel setup.
+The Python API is in `server/` and the Preact app in `web/`. No frontend package
+installation is needed.
 
 ```bash
 python -m pip install -r requirements-test.txt
 python -m unittest discover -s tests -v
 node --test tests/*.test.mjs
-python scripts/build-site.py
-python scripts/check-site.py
 ```
 
 The tests use temporary data and synthesized test signals, without downloading
 models. FFmpeg is required. GitHub Actions runs these checks on pushes and pull
-requests. The Pages workflow publishes `docs/` after website changes on `main`.
+requests.
 See [THIRD_PARTY.md](THIRD_PARTY.md) for bundled dependency notices.
