@@ -99,6 +99,7 @@ DEFAULT_SETTINGS = {
     "quality": "best",       # best | fast
     "naturalVoice": True,    # formant compensation when changing key
     "video": "dim",          # Stage background music video: dim | blur | off
+    "displayOffsetMs": 0,    # TV display lyrics: + shows them earlier (audio delay on the player side)
 }
 
 

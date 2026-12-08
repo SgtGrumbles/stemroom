@@ -49,6 +49,8 @@ def state_msg():
     snap = room.snapshot()
     snap["jobs"] = jobs.snapshot()
     snap["playerActive"] = player_ws is not None
+    # How old the last playback report is, so clients can extrapolate on their own clock.
+    snap["stage"] = {**room.stage, "age": max(0.0, time.time() - room.stage.get("at", time.time()))}
     for sid in jobs.status:  # songs being processed but not in the queue (e.g. library refresh)
         if sid not in snap["songs"]:
             snap["songs"][sid] = store.song_summary(store.read_song(sid))
@@ -318,11 +320,33 @@ async def transport(body: dict):
     return {"ok": True}
 
 
+def _setting(key, value):
+    """Validate one setting; raises 400 on a wrong type or value."""
+    def num(lo, hi, integer=False):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise HTTPException(400, f"{key} must be a number")
+        v = max(lo, min(hi, value))
+        return int(round(v)) if integer else float(v)
+    if key in ("autoAdvance", "naturalVoice"):
+        if not isinstance(value, bool):
+            raise HTTPException(400, f"{key} must be true or false")
+        return value
+    if key == "countdown":
+        return num(0, 120, integer=True)
+    if key == "defaultGuide":
+        return num(0.0, 1.0)
+    if key == "displayOffsetMs":
+        return num(-2000, 2000, integer=True)
+    choices = {"quality": ("best", "fast"), "video": ("dim", "blur", "off")}[key]
+    if value not in choices:
+        raise HTTPException(400, f"{key} must be one of {', '.join(choices)}")
+    return value
+
+
 @app.put("/api/settings")
 async def settings(body: dict):
-    for k in store.DEFAULT_SETTINGS:
-        if k in body:
-            room.settings[k] = body[k]
+    changes = {k: _setting(k, body[k]) for k in store.DEFAULT_SETTINGS if k in body}
+    room.settings.update(changes)
     room.save()
     await push_state()
     return room.settings
@@ -568,7 +592,7 @@ async def ws(socket_: WebSocket):
                 # The stage reports playback; remotes use it for progress bars.
                 room.stage.update(status=msg.get("status", "playing"), position=msg.get("t", 0),
                                   duration=msg.get("duration", 0), rate=msg.get("rate", 1), at=time.time(),
-                                  entryId=msg.get("entryId"))
+                                  entryId=msg.get("entryId"), countdown=msg.get("countdown"))
                 await broadcast({"type": "position", **room.stage})
             elif kind == "ended":
                 if room.current and room.current["id"] == msg.get("entryId"):

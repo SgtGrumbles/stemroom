@@ -1,6 +1,7 @@
 // REST helpers plus the live room connection (WebSocket) shared by every view.
 import { useEffect, useState } from './lib.js';
 import { appUrl } from './urls.mjs';
+import { nowSec } from './clock.mjs';
 
 async function request(method, path, body, isForm) {
   const opts = { method, headers: {} };
@@ -38,6 +39,12 @@ let claimWaiter = null;
 const subs = new Set();
 const notify = () => subs.forEach((f) => f());
 
+// Note when a playback report arrived on *this* device's clock (minus its age when the server sent it),
+// so extrapolation never compares the server's clock with ours.
+function stamp(stage) {
+  return stage && { ...stage, receivedAt: nowSec() - (stage.age || 0) };
+}
+
 function connect() {
   const url = new URL(appUrl('/ws'));
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -55,10 +62,10 @@ function connect() {
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     if (msg.type === 'state') {
-      room = msg.state;
+      room = { ...msg.state, stage: stamp(msg.state.stage) };
       notify();
     } else if (msg.type === 'position') {
-      if (room) { room = { ...room, stage: msg }; notify(); }
+      if (room) { room = { ...room, stage: stamp(msg) }; notify(); }
     } else if (msg.type === 'player') {
       isPlayer = !!msg.you;
       if (claimWaiter) {
@@ -134,12 +141,7 @@ export function useBus(type, fn, deps = []) {
   }, deps);
 }
 
-/** Stage position extrapolated to "now" (the stage only reports once a second). */
-export function livePosition(stage) {
-  if (!stage) return 0;
-  if (stage.status !== 'playing') return stage.position || 0;
-  return (stage.position || 0) + (Date.now() / 1000 - stage.at) * (stage.rate || 1);
-}
+export { livePosition, reportAge } from './clock.mjs';
 
 // ---------------------------------------------------------------- toasts
 

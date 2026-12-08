@@ -1,7 +1,7 @@
 import { LibraryView } from '../library.js';
 // Host home: add songs, watch them get ready, run the queue, remote-control the stage.
 import { html, useState, useEffect, useRef, fmtTime, fmtKey, singersLabel, clamp } from '../lib.js';
-import { api, useRoom, toast, livePosition } from '../api.js';
+import { api, useRoom, toast, livePosition, reportAge } from '../api.js';
 import { Icon, TopBar, Avatars, Switch, Stepper, QR, Thumb, useClickOutside } from '../ui.js';
 import { AddSong, uploadFile } from './add.js';
 
@@ -146,7 +146,7 @@ function StageCard({ room }) {
   const s = songOf(room, e);
   const st = room.stage || {};
   // The stage reports every second; anything older means no stage is open right now.
-  const live = st.entryId === e.id && (st.status === 'playing' || st.status === 'paused') && Date.now() / 1000 - st.at < 5;
+  const live = st.entryId === e.id && (st.status === 'playing' || st.status === 'paused') && reportAge(st) < 5;
   const pos = livePosition(st);
   const patch = (b) => api.patch(`/api/queue/${e.id}`, b);
   return html`<section class="cta" aria-label="On stage">
@@ -238,6 +238,11 @@ function SettingsCard({ settings }) {
         <button type="button" aria-pressed=${settings.video === 'blur'} onClick=${() => set({ video: 'blur' })}>Blurred</button>
         <button type="button" aria-pressed=${settings.video === 'off'} onClick=${() => set({ video: 'off' })}>Off</button>
       </div>
+    </div>
+    <div class="stack" style="gap: 6px">
+      <div class="kv"><label for="s-offset">TV lyrics timing</label><span class="v mono" style="color: var(--amber)">${(settings.displayOffsetMs || 0) > 0 ? '+' : ''}${settings.displayOffsetMs || 0} ms</span></div>
+      <input id="s-offset" type="range" min="-2000" max="2000" step="50" value=${settings.displayOffsetMs || 0} onChange=${(e) => set({ displayOffsetMs: +e.target.value })} />
+      <span class="hint">For the TV display page. Move right to show lyrics earlier if the sound reaches the room late (Bluetooth speakers, the mixer).</span>
     </div>
   </section>`;
 }

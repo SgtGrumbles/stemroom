@@ -570,6 +570,8 @@ body.no-shell .modal-shade { inset: 0; }
   .theme-option { gap: 7px; }
 }
 .stage { top: var(--shell-height); }
+/* TV display: no TopBar, no cursor. */
+.stage.display { top: 0; cursor: none; }
 .unlock { top: var(--shell-height); padding:24px; }
 .stage-error { position:absolute;z-index:65;left:20%;right:20%;top:30%; }
 .stage-splash > .thumb { width:128px;height:128px;object-fit:cover;border-radius:16px; }

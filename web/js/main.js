@@ -5,6 +5,7 @@ import { StageView } from './views/stage.js';
 import { StudioView } from './views/studio.js';
 import { JoinView } from './views/join.js';
 import { LoginView, SetupView } from './views/login.js';
+import { DisplayView } from './views/display.js';
 import { bus, loadMe, useMe } from './api.js';
 import { ImportDialog, LibraryView } from './library.js';
 
@@ -27,11 +28,16 @@ function App() {
   }, []);
   const [name, arg] = route.parts;
   // Pages without the TopBar drop the space reserved for it.
-  document.body.classList.toggle('no-shell', name === 'join' || me?.role !== 'host');
+  document.body.classList.toggle('no-shell', name === 'join' || name === 'display' || me?.role !== 'host');
   // The join page is open to everyone and has no TopBar.
   if (name === 'join') {
     document.title = 'Join the party · Stemroom';
     return html`<${ConnectionNotice}/><${JoinView} /><${ImportDialog}/><${Toasts} />`;
+  }
+  // The TV display is public, silent and read-only.
+  if (name === 'display') {
+    document.title = 'Display · Stemroom';
+    return html`<${DisplayView} />`;
   }
   if (!me) return html`<main class="guest"><p class="muted">Connecting…</p></main>`;
   // Everything else is the host's app. Guests get setup (first run) or the login page.
