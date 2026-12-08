@@ -88,6 +88,41 @@ async def lifespan(_app):
 app = FastAPI(title="Stemroom", lifespan=lifespan)
 
 
+# Requests a guest (no host session) may make. Everything else under PROTECTED_PREFIXES is
+# host-only, including any route added later, unless it is deliberately listed here.
+GUEST_ROUTES = [
+    ("GET", "/api/me"),
+    ("POST", "/api/setup"),
+    ("POST", "/api/login"),
+    ("POST", "/api/logout"),
+    ("GET", "/api/state"),
+    ("GET", "/api/info"),
+    ("POST", "/api/search"),
+    ("POST", "/api/queue"),                    # add from a YouTube link or search result
+    ("POST", "/api/upload"),
+    ("POST", "/api/imports/{token}/resolve"),  # the handler refuses "replace" for guests
+    ("GET", "/api/songs/{song_id}"),           # lyrics/sections for the display (read-only)
+    ("GET", "/artwork/{song_id}"),             # thumbnails in the join view
+    ("GET", "/media/{song_id}/video.mp4"),     # display background video
+]
+PROTECTED_PREFIXES = ("/api/", "/media/", "/artwork/", "/exports/")
+_GUEST_PATTERNS = [(m, re.compile("^" + re.sub(r"\\{[^/]+?\\}", "[^/]+", re.escape(p)) + "$")) for m, p in GUEST_ROUTES]
+
+
+def guest_allowed(method: str, path: str) -> bool:
+    method = "GET" if method == "HEAD" else method
+    return any(m == method and rx.match(path) for m, rx in _GUEST_PATTERNS)
+
+
+@app.middleware("http")
+async def require_host(request, call_next):
+    """Deny by default: protected paths need a host session unless the guest allowlist has them."""
+    path = request.url.path
+    if path.startswith(PROTECTED_PREFIXES) and not guest_allowed(request.method, path) and not auth.is_host(request):
+        return JSONResponse({"detail": "Host login required"}, status_code=401)
+    return await call_next(request)
+
+
 @app.middleware("http")
 async def revalidate_static(request, call_next):
     """App files change while developing; make browsers revalidate them (ETag keeps it cheap)."""
@@ -170,14 +205,22 @@ def _enqueue(song_id, body):
     return entry
 
 
+GUEST_DROPPED_FIELDS = ("playNext", "collectionId", "mixId")
+
+
 @app.post("/api/queue")
-async def add_youtube(body: dict):
+async def add_youtube(request: Request, body: dict):
+    if not auth.is_host(request):
+        # Cleaned before it is stored with the pending import, so resolve and enqueue never see these.
+        body = {k: v for k, v in body.items() if k not in GUEST_DROPPED_FIELDS}
     return await lib.youtube(body)
 
 
 @app.post("/api/upload")
-async def add_file(file: UploadFile = File(...), singers: str = Form(""), addedBy: str = Form(""),
+async def add_file(request: Request, file: UploadFile = File(...), singers: str = Form(""), addedBy: str = Form(""),
                    title: str = Form(""), artist: str = Form(""), collectionId: str = Form("")):
+    if not auth.is_host(request):
+        collectionId = ""
     return await lib.upload(file, dict(singers=singers,addedBy=addedBy,title=title,artist=artist,collectionId=collectionId))
 
 
@@ -246,9 +289,14 @@ async def play_now(entry_id: str):
     return e
 
 
+TRANSPORT_ACTIONS = {"next", "previous", "toggle", "play", "pause", "seek", "restart", "replayLine", "preview"}
+
+
 @app.post("/api/transport")
 async def transport(body: dict):
     action = body.get("action")
+    if action not in TRANSPORT_ACTIONS:
+        raise HTTPException(400, "Unknown action")
     if action == "next":
         room.advance()
         room.save()
@@ -263,7 +311,7 @@ async def transport(body: dict):
         room.save()
         await push_state()
     # play / pause / seek / restart are executed by the stage page.
-    await broadcast({"type": "transport", **body})
+    await broadcast({"type": "transport", "action": action, "t": body.get("t"), "clientId": body.get("clientId")})
     return {"ok": True}
 
 

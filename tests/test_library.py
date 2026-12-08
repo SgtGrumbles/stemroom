@@ -35,8 +35,10 @@ class LibraryTests(unittest.TestCase):
             cls.submissions.append((task,song,args))
             fut=asyncio.get_running_loop().create_future();fut.set_result({});return fut
         cls.patcher=patch.object(server.jobs,'submit',side_effect=submit);cls.patcher.start()
-        cls.client=TestClient(server.app)
+        # Local client so it can create the host account; the session cookie makes every call a host call.
+        cls.client=TestClient(server.app, client=('127.0.0.1', 50000))
         cls.client.__enter__()
+        assert cls.client.post('/api/setup', json={'username':'host','password':'test-password'}).status_code==200
     @classmethod
     def tearDownClass(cls):
         cls.client.__exit__(None,None,None);cls.patcher.stop()

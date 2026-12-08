@@ -8,9 +8,9 @@ import subprocess
 import time
 import uuid
 from pathlib import Path
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
-from . import config, catalog, store, video
+from . import auth, config, catalog, store, video
 from .pipeline import fingerprint, ytdl
 
 router=APIRouter()
@@ -242,7 +242,10 @@ async def commit_import(data,replace=None):
     return {'entry':entry,'replacement':bool(replace),'songId':sid}
 
 @router.post('/api/imports/{token}/resolve')
-async def resolve_import(token:str,body:dict):
+async def resolve_import(token:str,body:dict,request:Request):
+    if not auth.is_host(request):
+        if body.get('action')=='replace': raise HTTPException(403,'Only the host can replace a song')
+        body={**body,'mixId':None}  # guests always get the song's default mix
     async with lock:
         data=catalog.pending(token)
         if not data: raise HTTPException(404,'This import was already resolved. Add the song again if needed.')
