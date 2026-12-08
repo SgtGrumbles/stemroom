@@ -1,7 +1,7 @@
 // "What are we singing?" — paste a link, search YouTube, or (host only) upload a file. Used by host and guests.
-import { html, useState, useRef, isUrl, fmtTime } from '../lib.js';
+import { html, useState, useRef, useEffect, isUrl, fmtTime } from '../lib.js';
 import { api, toast } from '../api.js';
-import { Icon } from '../ui.js';
+import { Icon, Switch } from '../ui.js';
 import { finishImport, currentCollection } from '../library.js';
 
 export async function uploadFile(file, singers, addedBy) {
@@ -15,18 +15,41 @@ export async function uploadFile(file, singers, addedBy) {
   if (!result.cancelled) toast(result.replacement ? 'Preparing replacement. Your original is still available.' : 'Added to the queue');
 }
 
+// Karaoke videos already have the lyrics in the picture: no separation, the Stage plays the video.
+const isKaraokeTitle = (t) => /karaoke/i.test(t || '');
+
 export function AddSong({ addedBy = 'Host', compact = false, onAdded }) {
   const [text, setText] = useState('');
   const [singers, setSingers] = useState(compact ? addedBy : '');
   const [results, setResults] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef();
+  const [karaoke, setKaraoke] = useState(false);
+  const [picked, setPicked] = useState(null);    // the search result tapped, waiting for Add
+  const [preview, setPreview] = useState(null);  // title of a pasted link
+
+  // A pasted link: look up its title, show it, and set the karaoke switch from it.
+  useEffect(() => {
+    setPreview(null);
+    const q = text.trim();
+    if (!isUrl(q)) return;
+    let live = true;
+    const t = setTimeout(() => {
+      api.post('/api/youtube/info', { url: q })
+        .then((info) => { if (live) { setPreview(info); setKaraoke(isKaraokeTitle(info.title)); } })
+        .catch(() => {});  // no preview; the switch stays as it is
+    }, 350);
+    return () => { live = false; clearTimeout(t); };
+  }, [text]);
+
+  const pick = (r) => { setPicked(r); setKaraoke(isKaraokeTitle(r.title)); };
 
   const add = async (body) => {
     setBusy(true);
     try {
-      const result = await finishImport(await api.post('/api/queue', { ...body, singers: singers || addedBy, addedBy, collectionId: currentCollection() }));
+      const result = await finishImport(await api.post('/api/queue', { ...body, karaoke, singers: singers || addedBy, addedBy, collectionId: currentCollection() }));
       if (result.cancelled) return;
+      setKaraoke(false); setPicked(null); setPreview(null);
       toast(result.replacement ? 'Preparing replacement. Your original is still available.' : 'Added to the queue');
       setText('');
       setResults(null);
@@ -45,6 +68,7 @@ export function AddSong({ addedBy = 'Host', compact = false, onAdded }) {
     if (!q) return;
     if (isUrl(q)) return add({ url: q });
     setBusy(true);
+    setPicked(null);
     try {
       setResults(await api.post('/api/search', { q }));
     } catch (err) {
@@ -85,6 +109,18 @@ export function AddSong({ addedBy = 'Host', compact = false, onAdded }) {
       <span class="muted">or drop a file anywhere · MP3, WAV, FLAC, M4A, video</span>
     </div>`}
     <input ref=${fileRef} type="file" accept="audio/*,video/*" hidden onChange=${onFile} />
+    ${preview && html`<div class="link-preview">
+      <img src=${preview.thumbnail} alt="" />
+      <span class="stack" style="gap: 2px; min-width: 0">
+        <span class="ellipsis" style="font-weight: 600">${preview.title}</span>
+        <span class="muted" style="font-size: 13px">${preview.channel}${preview.duration ? ` · ${fmtTime(preview.duration)}` : ''}</span>
+      </span>
+    </div>`}
+    <div class="karaoke-switch">
+      <${Switch} id=${compact ? 'k-guest' : 'k-host'} checked=${karaoke} onChange=${setKaraoke} />
+      <label for=${compact ? 'k-guest' : 'k-host'}><strong>Karaoke ready</strong>
+        <span class="hint">The lyrics are in the video. No separation; the video plays on the Stage.</span></label>
+    </div>
     ${results && html`<div class="stack" style="gap: 10px">
       <div class="row" style="justify-content: space-between">
         <span class="eyebrow">Pick the right one</span>
@@ -92,14 +128,18 @@ export function AddSong({ addedBy = 'Host', compact = false, onAdded }) {
       </div>
       ${results.length === 0 && html`<p class="muted" style="margin: 0">Nothing found. Try the artist and song name, or paste a link.</p>`}
       <div class="results">
-        ${results.map((r) => html`<button class="result" type="button" disabled=${busy} onClick=${() => add({ videoId: r.id, title: r.title, channel: r.channel })}>
+        ${results.map((r) => html`<button class="result" type="button" disabled=${busy} aria-pressed=${picked?.id === r.id} onClick=${() => pick(r)}>
           <img src=${r.thumbnail} alt="" loading="lazy" />
           <span class="stack" style="gap: 4px; min-width: 0">
             <span class="t">${r.title}</span>
+            ${isKaraokeTitle(r.title) && html`<span class="pill karaoke">Karaoke</span>`}
             <span class="muted" style="font-size: 13px">${r.channel}${r.duration ? ` · ${fmtTime(r.duration)}` : ''}</span>
           </span>
         </button>`)}
       </div>
+      ${results.length > 0 && html`<button class="btn primary lg pick-add" type="button" disabled=${busy || !picked}
+        onClick=${() => add({ videoId: picked.id, title: picked.title, channel: picked.channel })}>
+        <${Icon} name="plus" />${busy ? 'Checking song…' : picked ? 'Add to queue' : 'Tap a song first'}</button>`}
     </div>`}
   </div>`;
 }

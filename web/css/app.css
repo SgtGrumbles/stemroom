@@ -288,6 +288,13 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
 .result:hover { border-color: var(--amber); }
 .result img { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: 10px; background: var(--surface-2); }
 .result .t { font-weight: 600; font-size: 15px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.result[aria-pressed="true"] { border-color: var(--amber); box-shadow: 0 0 0 2px var(--amber); }
+.pill.karaoke { align-self: flex-start; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--amber) 22%, transparent); color: var(--cream); font-weight: 600; }
+.karaoke-switch { display: flex; align-items: center; gap: 12px; font-size: 15px; }
+.karaoke-switch label { display: flex; flex-direction: column; gap: 2px; cursor: pointer; }
+.link-preview { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); }
+.link-preview img { width: 96px; aspect-ratio: 16/9; object-fit: cover; border-radius: 8px; flex-shrink: 0; }
+.pick-add { position: sticky; bottom: 12px; align-self: center; z-index: 2; box-shadow: 0 6px 24px rgba(0,0,0,.45); }
 .thumb { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; background: var(--surface-2); flex-shrink: 0; display: grid; place-items: center; color: var(--red-light); }
 .thumb.sm { width: 48px; height: 48px; border-radius: 10px; }
 
