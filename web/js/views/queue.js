@@ -52,17 +52,19 @@ function QueueRow({ entry, index, room, drag, current = false }) {
   const [menu, setMenu] = useState(false);
   const [editing, setEditing] = useState(false);
   const setKey = (k) => api.patch(`/api/queue/${entry.id}`, { key: clamp(k, -7, 7) });
-  return html`<li class=${'qrow' + (current ? ' current' : (drag.dragId === entry.id ? ' dragging' : '') + (drag.overId === entry.id && drag.dragId !== entry.id ? ' drop-above' : ''))}
+  const remove = () => api.del(`/api/queue/${entry.id}`).catch((e) => toast(e.message, true));
+  const over = drag.overId === entry.id && drag.dragId && drag.dragId !== entry.id;
+  return html`<li class=${'qrow' + (current ? ' current' + (over ? ' drop-target' : '') : (drag.dragId === entry.id ? ' dragging' : '') + (over ? ' drop-above' : ''))}
       value=${String(current ? 0 : index + 1)}
       draggable=${!current}
       onDragStart=${(e) => { if (current) { e.preventDefault(); return; } e.dataTransfer.effectAllowed = 'move'; drag.start(entry.id); }}
-      onDragOver=${(e) => { if (current) { drag.over(null); return; } e.preventDefault(); drag.over(entry.id); }}
-      onDrop=${current ? undefined : (e) => { e.preventDefault(); drag.drop(entry.id); }}
+      onDragOver=${(e) => { if (!drag.dragId) return; e.preventDefault(); drag.over(entry.id); }}
+      onDrop=${(e) => { if (!drag.dragId) return; e.preventDefault(); current ? drag.dropOnCurrent() : drag.drop(entry.id); }}
       onDragEnd=${drag.end}>
     <span class=${current ? 'fixed-slot' : 'grip'} aria-hidden="true"><${Icon} name=${current ? 'mic' : 'grip'} size=${18} /></span>
     <span class="num">${current ? 0 : index + 1}</span>
     <${Thumb} src=${song.thumbnail} sm />
-    <div class="grow stack" style="gap: 2px; flex: 1 1 200px">
+    <div class="grow stack" style="gap: 2px; flex: 1 1 140px; min-width: 0">
       <span class="title ellipsis">${song.title || 'Loading…'}</span>
       <span class="sub ellipsis">${song.artist || ''}${entry.mixName ? ` · ${entry.mixName}` : ''}${song.status === 'error' ? ` · ${song.error}` : ''}</span>
     </div>
@@ -74,7 +76,8 @@ function QueueRow({ entry, index, room, drag, current = false }) {
       <span class="chip" style="min-width: 64px; justify-content: center">Key ${fmtKey(entry.key)}</span>
       <button class="icon-btn ghost" type="button" aria-label="Raise key" onClick=${() => setKey(entry.key + 1)}><${Icon} name="plus" size=${16} /></button>
     </span>
-    <span class="status">${current ? html`<span class="stack current-label"><span class="pill live">Current song</span><span class="hint">Fixed at 0</span></span>` : html`<${StatusCell} song=${song} job=${job} />`}</span>
+    <span class="status">${current ? html`<span class="stack current-label"><span class="pill live">Current song</span></span>` : html`<${StatusCell} song=${song} job=${job} />`}</span>
+    <button class="icon-btn ghost" type="button" aria-label=${`Remove ${song.title || 'this song'} from the queue`} title="Remove from queue" onClick=${remove}><${Icon} name="trash" size=${18} /></button>
     ${!current && html`<span style="position: relative">
       <button class="icon-btn ghost" type="button" aria-label=${`More options for ${song.title || 'this song'}`} aria-expanded=${menu} onClick=${() => setMenu(!menu)}><${Icon} name="more" /></button>
       ${menu && html`<${RowMenu} entry=${entry} song=${song} onClose=${() => setMenu(false)} onEditSingers=${() => setEditing(true)} />`}
@@ -95,6 +98,11 @@ function useDragOrder(queue) {
       const ids = queue.map((e) => e.id).filter((id) => id !== dragId);
       ids.splice(ids.indexOf(targetId), 0, dragId);
       api.post('/api/queue/reorder', { order: ids });
+      setDragId(null); setOverId(null);
+    },
+    // Dropping on the current song (row 0) puts the dragged song on stage, like "Sing this now".
+    dropOnCurrent: () => {
+      if (dragId) api.post(`/api/queue/${dragId}/now`).catch((e) => toast(e.message, true));
       setDragId(null); setOverId(null);
     },
   };
