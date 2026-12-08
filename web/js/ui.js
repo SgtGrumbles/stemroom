@@ -92,10 +92,10 @@ export function TopBar({ active, studioSong }) {
   return html`<header class="topbar">
     <a class="brand" href="#/"><${Logo} /><span>Stemroom</span></a>
     <nav class="nav" aria-label="Main">
-      <a href="#/" aria-current=${active === 'queue' ? 'page' : null}>1 · Queue</a>
-      <a href="#/stage" aria-current=${active === 'stage' ? 'page' : null}>2 · Stage</a>
+      <a href="#/" aria-current=${active === 'queue' ? 'page' : null}>Queue</a>
+      <a href="#/stage" aria-current=${active === 'stage' ? 'page' : null}>Stage</a>
       <a href=${studioLink} aria-current=${active === 'studio' ? 'page' : null}
-         >3 · Studio</a>
+         >Studio</a>
     </nav>
     <div class="topbar-actions"><div class="room-chip" title=${connected ? 'Connected' : 'Reconnecting…'}>
       <span class=${'live-dot' + (connected ? '' : ' off')}></span>
