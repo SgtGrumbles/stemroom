@@ -359,7 +359,7 @@ export function StudioView({ songId, entryId, initialMixId }) {
   const entry = entryId && room ? (room.current?.id === entryId ? room.current : room.queue.find((e) => e.id === entryId)) : null;
   const key = mix.performance?.key ?? 0;
   const tempo = mix.performance?.tempo ?? 1;
-  const performance = {key,tempo,guide:0.15,backing:true,...mix.performance};
+  const performance = {key,tempo,guide:0,backing:true,...mix.performance};
   const singers = entry?.singers?.length > 1 ? entry.singers : names;
   const job = room?.jobs?.[songId];
 
@@ -448,7 +448,7 @@ export function StudioView({ songId, entryId, initialMixId }) {
     setData(d=>({...d,lyrics:shared}));
     api.put(`/api/songs/${songId}/lyrics`,{lines:shared.lines,offset:shared.offset}).catch(e=>toast(e.message,true));
   };
-  const resetMix = () => updateMix({stems:{},master:1,performance:{key:0,tempo:1,guide:0.15,backing:true},duet:[]});
+  const resetMix = () => updateMix({stems:{},master:1,performance:{key:0,tempo:1,guide:0,backing:true},duet:[]});
   const setKeyV = k => updateMix({...mix,performance:{...performance,key:clamp(k,-7,7)}});
   const setTempoV = t => updateMix({...mix,performance:{...performance,tempo:clamp(+t.toFixed(2),0.6,1.4)}});
   const doExport = async (format) => {
