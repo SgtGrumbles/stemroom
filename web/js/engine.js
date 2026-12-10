@@ -352,4 +352,4 @@ export class Engine extends EventTarget {
 }
 
 // Pure mix rules are shared by Stage, Studio previews and exports.
-export { VOCAL, BACKING, playableStems, defaultStemMix, stemMix, leadVocalLevel, computeGains } from './mix.js';
+export { VOCAL, BACKING, playableStems, defaultStemMix, stemMix, leadVocalLevel, computeGains, isGuideStem } from './mix.js';
