@@ -1,10 +1,11 @@
 # Keeps every Stemroom file on one drive, in one folder, with nothing on C:.
 # Dot-source it in a PowerShell window before installing anything for Stemroom:
-#     . D:\stemroom\app\scripts\windows\env.ps1
-# start.ps1 does this itself. The base folder is the one that holds the app\ checkout:
+#     . D:\snubbyoke\stemroom\scripts\windows\env.ps1
+# start.ps1 does this itself. The base folder is the one that holds this repository (whatever the
+# repository folder is called):
 #
-#   D:\stemroom\
-#     app\      this repository (and app\.venv, the Python environment)
+#   D:\snubbyoke\
+#     stemroom\ this repository (and stemroom\.venv, the Python environment)
 #     data\     songs, stems, music videos, library, models   (STEMROOM_DATA)
 #     tools\    portable uv.exe, deno.exe, ffmpeg.exe, ffprobe.exe; PortableGit in tools\git
 #     python\   the Python that uv installs
@@ -14,8 +15,8 @@
 # Only the AMD graphics driver, Windows itself and anything installed with a normal installer
 # (Claude Code, for example) stay on C:.
 
-$Base = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..')).Path
-$App = Join-Path $Base 'app'
+$App = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path   # this repository
+$Base = Split-Path $App -Parent
 $Cache = Join-Path $Base 'cache'
 foreach ($d in 'data', 'tools', 'python', 'cache', 'tmp') {
     New-Item -ItemType Directory -Force -Path (Join-Path $Base $d) | Out-Null
