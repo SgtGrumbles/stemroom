@@ -95,7 +95,7 @@ def song_summary(song):
 DEFAULT_SETTINGS = {
     "autoAdvance": True,
     "countdown": 10,
-    "defaultGuide": 0.15,
+    "defaultGuide": 0.0,      # lead vocal kept in new songs' mixes (0 = pure karaoke)
     "quality": "best",       # best | fast
     "naturalVoice": True,    # formant compensation when changing key
     "video": "dim",          # Stage background music video: dim | blur | off
@@ -113,7 +113,7 @@ class Room:
             catalog.upsert(song)
             if not catalog.mixes(song['id']):
                 mix = read_part(song['id'], 'mix', {})
-                mix.setdefault('performance', {'key':0, 'tempo':1, 'guide':0.15, 'backing':True})
+                mix.setdefault('performance', {'key':0, 'tempo':1, 'guide':0.0, 'backing':True})
                 lines = read_part(song['id'], 'lyrics', {}).get('lines', [])
                 mix.setdefault('duet', [line.get('singer') for line in lines])
                 catalog.save_mix(song['id'], 'Default', mix, song.get('assetVersion','original'))

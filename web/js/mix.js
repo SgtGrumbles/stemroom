@@ -46,7 +46,7 @@ export function computeGains(song, mix, entry, { karaoke = true, split = false }
     let gain = linked ? leadLevel : m.vol;
     if (m.mute || (anySolo && !m.solo)) gain = 0;
     if (karaoke && entry) {
-      if (guide && !split) gain *= entry.guide ?? 0.15;
+      if (guide && !split) gain *= entry.guide ?? 0;
       if (BACKING.has(s.id) && entry.backing === false) gain = 0;
     }
     out[s.id] = { gain, pan: m.pan, tone: m.tone, reverb: m.reverb, echo: m.echo, bus: guide ? 'guide' : 'song' };
