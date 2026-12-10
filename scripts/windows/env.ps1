@@ -24,11 +24,12 @@ foreach ($d in 'data', 'tools', 'python', 'cache', 'tmp') {
 
 $env:STEMROOM_DATA = Join-Path $Base 'data'
 $env:UV_PYTHON_INSTALL_DIR = Join-Path $Base 'python'
-$env:UV_CACHE_DIR = Join-Path $Cache 'uv'
-$env:PIP_CACHE_DIR = Join-Path $Cache 'pip'
+# Download caches: keep ones already set (e.g. a shared D:\cache), otherwise use cache\.
+if (-not $env:UV_CACHE_DIR) { $env:UV_CACHE_DIR = Join-Path $Cache 'uv' }
+if (-not $env:PIP_CACHE_DIR) { $env:PIP_CACHE_DIR = Join-Path $Cache 'pip' }
+if (-not $env:HF_HOME) { $env:HF_HOME = Join-Path $Cache 'huggingface' }
 $env:DENO_DIR = Join-Path $Cache 'deno'
 $env:XDG_CACHE_HOME = $Cache                       # yt-dlp
-$env:HF_HOME = Join-Path $Cache 'huggingface'
 $env:MIOPEN_USER_DB_PATH = Join-Path $Cache 'miopen'
 $env:MIOPEN_CUSTOM_CACHE_DIR = Join-Path $Cache 'miopen'
 $env:NUMBA_CACHE_DIR = Join-Path $Cache 'numba'    # librosa
