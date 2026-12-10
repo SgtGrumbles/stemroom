@@ -133,8 +133,13 @@ class AccessTests(unittest.TestCase):
         self.assertEqual(self.host.put('/api/settings', json={'theme': 'olive'}).status_code, 200)
         self.assertEqual(self.guest.get('/api/state').json()['settings']['theme'], 'olive')
         self.host.put('/api/settings', json={'theme': 'duet'})
+        self.assertEqual(self.host.get('/api/state').json()['settings']['output'], 'stereo')
+        self.assertEqual(self.host.put('/api/settings', json={'output': 'split'}).status_code, 200)
+        self.assertEqual(self.host.get('/api/state').json()['settings']['output'], 'split')
+        self.assertEqual(self.guest.put('/api/settings', json={'output': 'stereo'}).status_code, 401)
+        self.host.put('/api/settings', json={'output': 'stereo'})
         for bad in ({'countdown': 'ten'}, {'autoAdvance': 1}, {'quality': 'ultra'}, {'displayOffsetMs': True},
-                    {'theme': 'x" onload'}, {'theme': 3}):
+                    {'theme': 'x" onload'}, {'theme': 3}, {'output': 'surround'}):
             self.assertEqual(self.host.put('/api/settings', json=bad).status_code, 400, bad)
         self.host.put('/api/settings', json={'displayOffsetMs': 0})
 

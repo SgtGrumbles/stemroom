@@ -4,6 +4,8 @@
 // sample-accurate sync, then a splitter fans them back out into per-stem gain / pan / tone / effect sends.
 import SignalsmithStretch from '../vendor/SignalsmithStretch.mjs';
 import { appUrl } from './urls.mjs';
+import { VOCAL } from './mix.js';
+import { makeBus, wireOutput } from './output.mjs';
 
 const TONES = {
   natural: { hp: 10, low: 0, high: 0, lp: 20000 },
@@ -13,16 +15,6 @@ const TONES = {
   thin: { hp: 220, low: -3, high: 1, lp: 20000 },
 };
 export const TONE_NAMES = { natural: 'Natural', warm: 'Warm', bright: 'Bright', radio: 'Radio' };
-
-function impulse(ctx, seconds = 2.6, decay = 3.2) {
-  const n = Math.floor(ctx.sampleRate * seconds);
-  const buf = ctx.createBuffer(2, n, ctx.sampleRate);
-  for (let c = 0; c < 2; c++) {
-    const d = buf.getChannelData(c);
-    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay);
-  }
-  return buf;
-}
 
 export class Engine extends EventTarget {
   constructor() {
@@ -42,40 +34,56 @@ export class Engine extends EventTarget {
     this._t = 0;
     this._tAt = 0;
     this.loadToken = 0;
+    this.wantOutput = 'stereo';
+    this.out = null;
+    this._master = 1;
   }
 
   async init() {
     if (this.ctx) return;
     const ctx = new AudioContext({ latencyHint: 'playback' });
     this.ctx = ctx;
-    this.master = ctx.createGain();
-    const limiter = ctx.createDynamicsCompressor();
-    limiter.threshold.value = -4;
-    limiter.knee.value = 4;
-    limiter.ratio.value = 12;
-    limiter.attack.value = 0.003;
-    limiter.release.value = 0.2;
-    // Separate from master (which applyMix sets) so a fade-out can't be undone by a mix update.
-    this.fade = ctx.createGain();
-    this.master.connect(this.fade).connect(limiter).connect(ctx.destination);
+    this.buses = { song: makeBus(ctx), guide: makeBus(ctx) };
+    this._wire();
+  }
 
-    this.reverbIn = ctx.createGain();
-    const conv = ctx.createConvolver();
-    conv.buffer = impulse(ctx);
-    const revOut = ctx.createGain();
-    revOut.gain.value = 0.55;
-    this.reverbIn.connect(conv).connect(revOut).connect(this.master);
+  // ------------------------------------------------------------ output (see output.mjs)
 
-    this.echoIn = ctx.createGain();
-    const delay = ctx.createDelay(2);
-    delay.delayTime.value = 0.34;
-    const fb = ctx.createGain();
-    fb.gain.value = 0.32;
-    const tone = ctx.createBiquadFilter();
-    tone.type = 'lowpass';
-    tone.frequency.value = 3800;
-    this.echoIn.connect(delay).connect(tone).connect(fb).connect(delay);
-    tone.connect(this.master);
+  /** (Re)connect the buses to the speakers: 'stereo', or 'split' to a mixer's channels. */
+  _wire() {
+    this.out?.disconnect();
+    this.out = wireOutput(this.ctx, this.buses, this.wantOutput);
+    const now = this.ctx.currentTime;
+    for (const p of this.out.paths) p.master.gain.setValueAtTime(this._master, now);
+    this.dispatchEvent(new Event('output'));
+  }
+
+  /** Ask for 'stereo' or 'split'. Returns the mode in use: split needs an output with 3+ channels. */
+  setOutput(mode) {
+    this.wantOutput = mode === 'split' ? 'split' : 'stereo';
+    if (this.ctx && this.out.mode !== this.wantOutput) this._wire();
+    return this.outputMode;
+  }
+
+  get outputMode() { return this.out?.mode || 'stereo'; }
+
+  /** The output device can change under us (e.g. macOS sound output); re-check before playing. */
+  _checkOutput() {
+    if (this.wantOutput !== 'split') return;
+    const can = this.ctx.destination.maxChannelCount >= 3;
+    if (can !== (this.out.mode === 'split')) this._wire();
+  }
+
+  _route(stem, bus) {
+    if (stem.bus === bus) return;
+    const b = this.buses[bus];
+    stem.pan.disconnect();
+    stem.rev.disconnect();
+    stem.echo.disconnect();
+    stem.pan.connect(b.sum);
+    stem.pan.connect(stem.rev).connect(b.reverbIn);
+    stem.pan.connect(stem.echo).connect(b.echoIn);
+    stem.bus = bus;
   }
 
   async resume() {
@@ -110,8 +118,7 @@ export class Engine extends EventTarget {
     await this.init();
     this.unload();
     const now = this.ctx.currentTime;
-    this.fade.gain.cancelScheduledValues(now);
-    this.fade.gain.setValueAtTime(1, now);
+    for (const { fade } of this.out.paths) { fade.gain.cancelScheduledValues(now); fade.gain.setValueAtTime(1, now); }
     const token = this.loadToken;
     const ctx = this.ctx;
     const decoded = [];
@@ -140,10 +147,9 @@ export class Engine extends EventTarget {
       const rev = ctx.createGain(); rev.gain.value = 0;
       const echo = ctx.createGain(); echo.gain.value = 0;
       inp.connect(hp).connect(low).connect(high).connect(lp).connect(gain).connect(pan);
-      pan.connect(this.master);
-      pan.connect(rev).connect(this.reverbIn);
-      pan.connect(echo).connect(this.echoIn);
-      return { id: s.id, out: inp, hp, low, high, lp, gain, pan, rev, echo };
+      const stem = { id: s.id, out: inp, hp, low, high, lp, gain, pan, rev, echo, bus: null };
+      this._route(stem, VOCAL.has(s.id) ? 'guide' : 'song');  // applyMix routes by the mix
+      return stem;
     });
     this.duration = Math.max(...decoded.map((b) => b.length)) / ctx.sampleRate;
     this._t = 0;
@@ -255,6 +261,7 @@ export class Engine extends EventTarget {
   async play() {
     if (!this.loaded) return;
     await this.resume();
+    this._checkOutput();
     if (this.time() >= this.duration - 0.05) this.seek(0);
     let mode = 'direct';
     if (this._needsStretch()) {
@@ -271,10 +278,12 @@ export class Engine extends EventTarget {
   /** Fade the output to silence over `seconds`, then pause. Resolves at once if nothing is playing. */
   async fadeOut(seconds = 2) {
     if (!this.ctx || !this.playing) return;
-    const g = this.fade.gain, now = this.ctx.currentTime;
-    g.cancelScheduledValues(now);
-    g.setValueAtTime(g.value, now);
-    g.linearRampToValueAtTime(0, now + seconds);
+    const now = this.ctx.currentTime;
+    for (const { fade: { gain: g } } of this.out.paths) {
+      g.cancelScheduledValues(now);
+      g.setValueAtTime(g.value, now);
+      g.linearRampToValueAtTime(0, now + seconds);
+    }
     await new Promise((r) => setTimeout(r, seconds * 1000));
     this.pause();
   }
@@ -331,13 +340,15 @@ export class Engine extends EventTarget {
 
   // ------------------------------------------------------------ mix
 
-  /** gains: {stemId: {gain, pan, tone, reverb, echo}} — missing stems are silent. */
+  /** gains: {stemId: {gain, pan, tone, reverb, echo, bus}} — missing stems are silent. */
   applyMix(gains, master = 1) {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(master, now, 0.03);
+    this._master = master;
+    for (const p of this.out.paths) p.master.gain.setTargetAtTime(master, now, 0.03);
     for (const s of this.stems) {
       const m = gains[s.id] || { gain: 0 };
+      if (m.bus) this._route(s, m.bus);
       s.gain.gain.setTargetAtTime(m.gain ?? 0, now, 0.03);
       s.pan.pan.setTargetAtTime(m.pan ?? 0, now, 0.03);
       s.rev.gain.setTargetAtTime((m.reverb ?? 0) * 0.9, now, 0.05);

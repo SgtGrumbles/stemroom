@@ -64,6 +64,16 @@ export function StageView({ active }) {
   const [loadPct, setLoadPct] = useState(0);
   const [countdown, setCountdown] = useState(null);
   const [idle, setIdle] = useState(false);
+  // Mixer output: 'split' sends the song to channels 1-2 and the guide vocal to 3 (room setting).
+  const [outMode, setOutMode] = useState(engine.outputMode);
+  const wantSplit = room?.settings.output === 'split';
+  useEffect(() => { setOutMode(engine.setOutput(room?.settings.output)); }, [room?.settings.output]);
+  useEffect(() => {
+    const on = () => setOutMode(engine.outputMode);
+    engine.addEventListener('output', on);
+    return () => engine.removeEventListener('output', on);
+  }, []);
+  const split = outMode === 'split';
   const [, tick] = useState(0);
   const loadedFor = useRef(null);
   const previewHold = useRef(false);
@@ -124,10 +134,10 @@ export function StageView({ active }) {
   // Live settings: mix, guide vocal, key, speed.
   useEffect(() => {
     if (!data || !entry || phase === 'loading') return;
-    engine.applyMix(computeGains(data.song, entry.mixSnapshot || data.mix, entry), entry.mixSnapshot?.master ?? 1);
+    engine.applyMix(computeGains(data.song, entry.mixSnapshot || data.mix, entry, { split }), entry.mixSnapshot?.master ?? 1);
     engine.setPitch(entry.key, room.settings.naturalVoice);
     if (engine.rate !== entry.tempo) engine.setRate(entry.tempo);
-  }, [data, entry?.guide, entry?.key, entry?.tempo, entry?.backing, room?.settings.naturalVoice, entry?.mixSnapshot, phase]);
+  }, [data, entry?.guide, entry?.key, entry?.tempo, entry?.backing, room?.settings.naturalVoice, entry?.mixSnapshot, phase, split]);
 
   // Intermission countdown.
   useEffect(() => {
@@ -298,11 +308,14 @@ export function StageView({ active }) {
           <${Icon} name=${phase === 'playing' ? 'pause' : 'play'} size=${22} /></button>
         <button class="icon-btn" type="button" aria-label="Replay the last line" onClick=${replayLine} disabled=${!singing || karaoke}><${Icon} name="replay" /></button>
         <span class="divider"></span>
-        ${!karaoke && html`<div class="ctl" style="width: 220px">
+        ${!karaoke && split && html`<div class="ctl" style="width: 220px">
+          <span class="ctl-label">Guide vocal</span><span class="mono" style="font-size: 13px; color: var(--amber)">Mixer channel 3</span></div>`}
+        ${!karaoke && !split && wantSplit && html`<span class="hint" style="max-width: 220px">Split needs the XR18 as the Mac's sound output. Playing stereo.</span>`}
+        ${!karaoke && !split && html`<div class="ctl" style="width: 220px">
           <div class="kv"><label class="ctl-label" for="st-guide">Guide vocal</label>
             <span class="mono" style="font-size: 13px; color: var(--amber)">${entry.guide === 0 ? 'Off' : `${Math.round(entry.guide * 100)}%`}</span></div>
           <input id="st-guide" type="range" min="0" max="100" value=${Math.round(entry.guide * 100)}
-            onInput=${(e) => engine.applyMix(computeGains(data.song, entry.mixSnapshot || data.mix, { ...entry, guide: e.target.value / 100 }), entry.mixSnapshot?.master ?? 1)}
+            onInput=${(e) => engine.applyMix(computeGains(data.song, entry.mixSnapshot || data.mix, { ...entry, guide: e.target.value / 100 }, { split }), entry.mixSnapshot?.master ?? 1)}
             onChange=${(e) => patch({ guide: e.target.value / 100 })} />
         </div>`}
         <div class="ctl center"><span class="ctl-label">Key</span>

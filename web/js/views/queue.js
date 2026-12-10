@@ -239,6 +239,14 @@ function SettingsCard({ settings }) {
         <button type="button" aria-pressed=${settings.video === 'off'} onClick=${() => set({ video: 'off' })}>Off</button>
       </div>
     </div>
+    <div class="stack" style="gap: 8px">
+      <span style="font-size: 15px">Mixer output</span>
+      <div class="seg" role="group" aria-label="Mixer output">
+        <button type="button" aria-pressed=${settings.output !== 'split'} onClick=${() => set({ output: 'stereo' })}>Stereo</button>
+        <button type="button" aria-pressed=${settings.output === 'split'} onClick=${() => set({ output: 'split' })}>Split (XR18)</button>
+      </div>
+      <span class="hint">Split: song on USB 1-2, guide vocal on USB 3, so the mixer's faders set the guide. Needs the XR18 as the Stage computer's sound output.</span>
+    </div>
     <div class="stack" style="gap: 6px">
       <div class="kv"><label for="s-offset">TV lyrics timing</label><span class="v mono" style="color: var(--amber)">${(settings.displayOffsetMs || 0) > 0 ? '+' : ''}${settings.displayOffsetMs || 0} ms</span></div>
       <input id="s-offset" type="range" min="-2000" max="2000" step="50" value=${settings.displayOffsetMs || 0} onChange=${(e) => set({ displayOffsetMs: +e.target.value })} />

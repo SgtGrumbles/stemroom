@@ -99,8 +99,9 @@ DEFAULT_SETTINGS = {
     "quality": "best",       # best | fast
     "naturalVoice": True,    # formant compensation when changing key
     "video": "dim",          # Stage background music video: dim | blur | off
-    "displayOffsetMs": 0,
-    "theme": "duet",         # the host's theme; the TV display follows it (each device keeps its own otherwise)    # TV display lyrics: + shows them earlier (audio delay on the player side)
+    "displayOffsetMs": 0,    # TV display lyrics: + shows them earlier (audio delay on the player side)
+    "theme": "duet",         # the host's theme; the TV display follows it (each device keeps its own otherwise)
+    "output": "stereo",      # Stage audio: stereo | split (song on channels 1-2, guide vocal on 3)
 }
 
 
