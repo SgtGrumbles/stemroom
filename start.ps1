@@ -2,12 +2,9 @@
 # Once, as administrator, open the port for Private networks (and set the network profile to Private):
 #   New-NetFirewallRule -DisplayName "Stemroom" -Direction Inbound -Protocol TCP -LocalPort 8765 -Action Allow -Profile Private
 # First run: open http://localhost:8765 on this PC to create the host account.
-# Copy this file to the base folder (e.g. D:\snubbyoke\start.ps1, beside the stemroom\ checkout) or run it
-# from stemroom\scripts\windows; both work.
+# Windows version of run.sh; scripts\windows\env.ps1 keeps data and caches off C:.
 #   $env:STEMROOM_PORT = 8765    port (default 8765)
-$here = $PSScriptRoot
-if (Test-Path (Join-Path $here 'stemroom\scripts\windows\env.ps1')) { $here = Join-Path $here 'stemroom\scripts\windows' }
-. (Join-Path $here 'env.ps1')
+. (Join-Path $PSScriptRoot 'scripts\windows\env.ps1')
 
 Set-Location $App
 $port = if ($env:STEMROOM_PORT) { $env:STEMROOM_PORT } else { '8765' }
