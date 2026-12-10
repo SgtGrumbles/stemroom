@@ -80,6 +80,19 @@ New-NetFirewallRule -DisplayName "Stemroom" -Direction Inbound -Protocol TCP -Lo
 bookmark `http://<server>:8765/#/display`, and turn off the screensaver (Daydream) for the party if
 the browser doesn't keep the screen awake.
 
+### Mixer split output
+
+With a USB mixer (e.g. Behringer XR18) as the Stage computer's sound output, set **Mixer output →
+Split (XR18)** in the Queue's Party settings. The song (everything except the lead) plays on USB
+1-2 and the guide vocal, mono and at full level, on USB 3, so the mixer's faders set the balance;
+the Stage's Guide vocal slider is replaced by "Mixer channel 3".
+
+- macOS: System Settings → Sound → Output → the mixer (the Stage page can't pick a device itself
+  over plain http). Use Chrome.
+- X Air: set two stereo-linked channels' source to USB 1 and 2, and one channel to USB 3.
+- If the output has fewer than 3 channels (e.g. laptop speakers), the Stage plays stereo as usual
+  and says so.
+
 ### GPU use
 
 Separation runs in a short-lived worker process per song, keeping model loading
