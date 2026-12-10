@@ -1,6 +1,6 @@
 // Output stage. Stems feed two buses: 'song' (everything except the lead) and 'guide' (the lead
-// vocal, see isGuideStem in mix.js). Each bus has its own reverb and echo, so a lead's reverb
-// stays with the lead. The buses then go out either:
+// vocal, see isGuideStem in mix.js). Each bus can have its own reverb and echo (so a lead's reverb
+// stays with the lead), built only once a mix uses them. The buses then go out either:
 //   stereo: summed into one stereo mix (as before), or
 //   split:  song on output channels 1-2, guide folded to mono on channel 3, so a mixer
 //           (e.g. XR18 over USB) sets the balance with its faders.
@@ -18,10 +18,16 @@ function impulse(ctx, seconds = 2.6, decay = 3.2) {
   return buf;
 }
 
-/** A bus: `sum` takes the dry stems; `reverbIn` / `echoIn` take the effect sends and return into `sum`. */
+/** A bus: `sum` takes the dry stems. Its effects come from busEffects(). */
 export function makeBus(ctx) {
-  const sum = ctx.createGain();
+  return { sum: ctx.createGain(), fx: null };
+}
 
+/** The bus's reverb and echo, built on first use: `reverbIn` / `echoIn` take the effect sends
+ *  and return into `sum`. Until then no convolver or delay exists to process anything. */
+export function busEffects(ctx, bus) {
+  if (bus.fx) return bus.fx;
+  const { sum } = bus;
   const reverbIn = ctx.createGain();
   const conv = ctx.createConvolver();
   conv.buffer = impulse(ctx);
@@ -40,7 +46,8 @@ export function makeBus(ctx) {
   echoIn.connect(delay).connect(tone).connect(fb).connect(delay);
   tone.connect(sum);
 
-  return { sum, reverbIn, echoIn };
+  bus.fx = { reverbIn, echoIn };
+  return bus.fx;
 }
 
 export function canSplit(ctx) {

@@ -5,7 +5,7 @@
 import SignalsmithStretch from '../vendor/SignalsmithStretch.mjs';
 import { appUrl } from './urls.mjs';
 import { VOCAL } from './mix.js';
-import { makeBus, wireOutput } from './output.mjs';
+import { makeBus, busEffects, wireOutput } from './output.mjs';
 
 const TONES = {
   natural: { hp: 10, low: 0, high: 0, lp: 20000 },
@@ -76,14 +76,19 @@ export class Engine extends EventTarget {
 
   _route(stem, bus) {
     if (stem.bus === bus) return;
-    const b = this.buses[bus];
     stem.pan.disconnect();
+    stem.pan.connect(this.buses[bus].sum);
+    stem.bus = bus;
+    if (this._fx) this._connectFx(stem);
+  }
+
+  /** Reverb and echo sends; only wired once the song's mix uses an effect (see applyMix). */
+  _connectFx(stem) {
+    const fx = busEffects(this.ctx, this.buses[stem.bus]);
     stem.rev.disconnect();
     stem.echo.disconnect();
-    stem.pan.connect(b.sum);
-    stem.pan.connect(stem.rev).connect(b.reverbIn);
-    stem.pan.connect(stem.echo).connect(b.echoIn);
-    stem.bus = bus;
+    stem.pan.connect(stem.rev).connect(fx.reverbIn);
+    stem.pan.connect(stem.echo).connect(fx.echoIn);
   }
 
   async resume() {
@@ -134,6 +139,7 @@ export class Engine extends EventTarget {
     if (token !== this.loadToken) return false;
 
     this.buffers = decoded;
+    this._fx = false;  // effects stay unwired for this song until its mix uses one
     this.stems = stems.map((s) => {
       // Stereo input: plain buffer sources (key/speed unchanged) or the stretch node's channel pairs.
       const inp = ctx.createGain();
@@ -346,6 +352,10 @@ export class Engine extends EventTarget {
     const now = this.ctx.currentTime;
     this._master = master;
     for (const p of this.out.paths) p.master.gain.setTargetAtTime(master, now, 0.03);
+    if (!this._fx && this.stems.some((s) => gains[s.id]?.reverb > 0 || gains[s.id]?.echo > 0)) {
+      this._fx = true;
+      this.stems.forEach((s) => this._connectFx(s));
+    }
     for (const s of this.stems) {
       const m = gains[s.id] || { gain: 0 };
       if (m.bus) this._route(s, m.bus);
