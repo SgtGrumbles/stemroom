@@ -5,7 +5,7 @@
     { id: 'olive', name: 'Olive Garden Feast', description: 'Forest greens & golden copper', background: '#18210F', colors: ['#606C38', '#283618', '#FEFAE0', '#DDA15E', '#BC6C25'] },
     { id: 'autumn', name: 'Autumn Harvest', description: 'Dark coffee, wine & mellow gold', background: '#261A13', colors: ['#6F1D1B', '#BB9457', '#432818', '#99582A', '#FFE6A7'] },
     { id: 'ocean', name: 'Fiery Ocean', description: 'Deep blue & a spark of crimson', background: '#001E2D', colors: ['#780000', '#C1121F', '#FDF0D5', '#003049', '#669BBC'] },
-    { id: 'duet', name: 'Ocean Duet', description: 'Deep blue with a blue & a pink singer', background: '#001E2D', colors: ['#003049', '#6FB8F2', '#FDF0D5', '#F59AC8', '#3A6B1F'] },
+    { id: 'duet', name: 'Ocean Duet', description: 'Deep blue with a blue & a pink singer', background: '#001E2D', colors: ['#003049', '#6FB8F2', '#FDF0D5', '#F59AC8', '#C1121F'] },
   ];
   const valid = id => themes.some(theme => theme.id === id) ? id : 'duet';
   const read = () => { try { return valid(localStorage.getItem(key)); } catch { return 'duet'; } };
