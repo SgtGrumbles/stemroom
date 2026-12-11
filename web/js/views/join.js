@@ -1,8 +1,36 @@
 // Guests' phones: say who you are, add songs, see when you're up.
 import { html, useState, singersLabel } from '../lib.js';
-import { useRoom, guestName, setGuestName } from '../api.js';
+import { useRoom, guestName, setGuestName, joinRoom } from '../api.js';
 import { Logo, Avatars, Thumb } from '../ui.js';
 import { AddSong } from './add.js';
+
+/** Guests and the TV without the room code (or with an old one). Scanning the QR code skips this. */
+export function RoomCodeView({ error: linkError = '' }) {
+  const [code, setCode] = useState('');
+  const [error, setError] = useState(linkError);
+  const [busy, setBusy] = useState(false);
+  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const submit = async (e) => {
+    e.preventDefault();
+    setBusy(true); setError('');
+    try { await joinRoom(clean); }
+    catch (err) { setError(err.message); }
+    finally { setBusy(false); }
+  };
+  return html`<main class="guest auth-page">
+    <div class="row" style="gap: 10px"><${Logo} /><span class="display" style="font-size: 22px; font-weight: 700">Stemroom</span></div>
+    <h1>Enter room code</h1>
+    <p class="hint" style="margin: 0">Scan the QR code on the party screen, or type the code shown next to it.</p>
+    <form class="stack" style="gap: 12px" onSubmit=${submit}>
+      <label class="field accent"><input class="room-code-input" aria-label="Room code" placeholder="ABC123" value=${code}
+        maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" autoFocus
+        onInput=${(e) => setCode(e.target.value.toUpperCase())} /></label>
+      ${error && html`<p class="pill err" role="alert" style="white-space: normal">${error}</p>`}
+      <button class="btn primary lg" type="submit" disabled=${busy || clean.length < 6}>${busy ? 'Joining…' : 'Join'}</button>
+    </form>
+    <p class="hint" style="margin: 0">Hosting? <a href="#/queue"><strong>Log in →</strong></a></p>
+  </main>`;
+}
 
 export function JoinView() {
   const { room } = useRoom();

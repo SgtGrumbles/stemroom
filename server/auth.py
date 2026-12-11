@@ -1,8 +1,13 @@
-"""Host account and sessions. One host (username + password); everyone else is an anonymous guest.
+"""Host account and sessions, and the room code for guests.
+
+One host (username + password). Guests are anonymous, but must have joined with the room code (a
+QR code at the party includes it); joining sets a guest cookie tied to the current code, so a new
+code logs every guest and the TV display out.
 
 Reset the host account from the server computer:  python -m server.auth reset
 """
 import asyncio
+import collections
 import hashlib
 import hmac
 import os
@@ -11,12 +16,25 @@ import sys
 import time
 
 from fastapi import APIRouter, HTTPException, Request, Response
+from fastapi.responses import JSONResponse
 
 from . import catalog
 
 COOKIE = "stemroom_host"
+GUEST_COOKIE = "stemroom_guest"
+BROWSER_COOKIE = "stemroom_browser"   # only to count wrong room codes per browser
 SESSION_DAYS = 30
 SESSION_SECONDS = SESSION_DAYS * 24 * 3600
+
+# Room codes: no 0/O, 1/I/L, so they are easy to read off a screen and type.
+CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+CODE_LENGTH = 6
+# Wrong codes allowed per minute. Everyone on the home Wi-Fi shares one public IP behind the proxy,
+# so the IP limit is high; one browser gets far fewer tries.
+JOIN_WINDOW = 60.0
+JOIN_FAILS_PER_BROWSER = 5
+JOIN_FAILS_PER_IP = 30
+_join_fails: dict[str, collections.deque] = {}
 
 router = APIRouter()
 
@@ -53,13 +71,97 @@ def is_host(request_or_ws) -> bool:
     return _session_valid(request_or_ws.cookies.get(COOKIE))
 
 
+# ---------------------------------------------------------------- room code (guests)
+
+def _new_code() -> str:
+    return "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+
+
+def _room() -> dict:
+    """{'code', 'secret'}, kept in the catalog beside the room document (not in the room settings, which
+    every connected client receives). The secret signs guest cookies and never changes."""
+    data = catalog.document("roomCode")
+    if not data:
+        data = catalog.document("roomCode", {"code": _new_code(), "secret": secrets.token_hex(32)})
+    return data
+
+
+def room_code() -> str:
+    return _room()["code"]
+
+
+def new_room_code() -> str:
+    data = _room()
+    data["code"] = _new_code()
+    catalog.document("roomCode", data)
+    return data["code"]
+
+
+def _guest_token(data: dict) -> str:
+    return hmac.new(bytes.fromhex(data["secret"]), data["code"].encode(), hashlib.sha256).hexdigest()
+
+
+def normalize_code(code) -> str:
+    return "".join(ch for ch in str(code or "").upper() if ch.isalnum())
+
+
+def is_guest(request_or_ws) -> bool:
+    """True when the cookie was issued for the current room code."""
+    token = request_or_ws.cookies.get(GUEST_COOKIE)
+    return bool(token) and hmac.compare_digest(token.encode(), _guest_token(_room()).encode())
+
+
+def has_access(request_or_ws) -> bool:
+    return is_host(request_or_ws) or is_guest(request_or_ws)
+
+
+def _recent(key: str, now: float) -> collections.deque:
+    q = _join_fails.setdefault(key, collections.deque())
+    while q and q[0] < now - JOIN_WINDOW:
+        q.popleft()
+    return q
+
+
+def _forget_old(now: float):
+    for key in [k for k, q in _join_fails.items() if not q or q[-1] < now - JOIN_WINDOW]:
+        del _join_fails[key]
+
+
+def _cookie(request, response, name, value):
+    response.set_cookie(name, value, max_age=SESSION_SECONDS, path="/", httponly=True, samesite="lax",
+                        secure=request.url.scheme == "https")  # plain-HTTP LAN: a Secure cookie would never come back
+
+
+@router.post("/api/join")
+async def join(request: Request, body: dict):
+    now = time.time()
+    if len(_join_fails) > 10000:
+        _forget_old(now)
+    browser = request.cookies.get(BROWSER_COOKIE)
+    if not browser or len(browser) > 64:
+        browser = secrets.token_urlsafe(16)
+    ip = request.client.host if request.client else "?"
+    by_browser, by_ip = _recent("b:" + browser, now), _recent("ip:" + ip, now)
+    data = _room()
+    if len(by_browser) >= JOIN_FAILS_PER_BROWSER or len(by_ip) >= JOIN_FAILS_PER_IP:
+        resp = JSONResponse({"detail": "Too many wrong codes. Wait a minute and try again."}, status_code=429,
+                            headers={"Retry-After": str(int(JOIN_WINDOW))})
+    elif not hmac.compare_digest(normalize_code(body.get("code")).encode(), data["code"].encode()):
+        by_browser.append(now); by_ip.append(now)
+        resp = JSONResponse({"detail": "That room code isn't right. Check the code on the party screen."}, status_code=403)
+    else:
+        resp = JSONResponse({"joined": True})
+        _cookie(request, resp, GUEST_COOKIE, _guest_token(data))
+    _cookie(request, resp, BROWSER_COOKIE, browser)  # also on errors, so the next try counts for this browser
+    return resp
+
+
 def _new_session(request: Request, response: Response) -> str:
     token = secrets.token_urlsafe(32)
     now = time.time()
     with catalog.db() as c:
         c.execute("INSERT INTO sessions VALUES(?,?,?)", (_token_hash(token), now, now + SESSION_SECONDS))
-    response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, path="/", httponly=True, samesite="lax",
-                        secure=request.url.scheme == "https")  # plain-HTTP LAN: a Secure cookie would never come back
+    _cookie(request, response, COOKIE, token)
     return token
 
 
@@ -85,7 +187,8 @@ def _valid_credentials(body: dict) -> tuple[str, str]:
 
 @router.get("/api/me")
 async def me(request: Request):
-    return {"role": "host" if is_host(request) else "guest",
+    host = is_host(request)
+    return {"role": "host" if host else "guest", "joined": host or is_guest(request),
             "setupNeeded": not host_exists(), "setupAllowed": is_local(request)}
 
 

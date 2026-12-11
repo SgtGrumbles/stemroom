@@ -1,6 +1,21 @@
 // Pieces shared by the Stage (host, plays audio) and the TV display (silent, read-only).
 import { html, useState, useEffect, useRef, SINGER_COLORS } from '../lib.js';
 import { appUrl } from '../urls.mjs';
+import { QR, RoomCode } from '../ui.js';
+
+/** "The stage is free": the join QR code with the room code beside it, for people who'd rather type. */
+export function JoinSplash({ info }) {
+  return html`<div class="stage-splash">
+    <span class="eyebrow amber">The stage is free</span>
+    <span class="big">Who's next?</span>
+    <span class="song">Scan to add a song from your phone</span>
+    ${info && html`<div class="row wrap" style="gap: 32px; justify-content: center; align-items: center">
+      <${QR} text=${info.joinUrl} size=${220} label="QR code to add songs" />
+      <${RoomCode} code=${info.code} />
+    </div>`}
+    ${info && html`<span class="mono muted">${info.url}/</span>`}
+  </div>`;
+}
 
 // Many music videos have black bars baked into the picture. Like KTVibes: sample a few frames on a
 // tiny canvas, find the near-black rows/columns at each edge, then zoom just past them so the picture

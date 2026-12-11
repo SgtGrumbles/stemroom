@@ -3,6 +3,9 @@ import { useEffect, useState } from './lib.js';
 import { appUrl } from './urls.mjs';
 import { nowSec } from './clock.mjs';
 
+const CODE_REQUIRED = 'Room code required';
+const WS_CODE_REQUIRED = 4401;   // the server closes the room socket with this until the guest joins
+
 async function request(method, path, body, isForm) {
   const opts = { method, headers: {} };
   if (body !== undefined) {
@@ -12,8 +15,8 @@ async function request(method, path, body, isForm) {
   const r = await fetch(appUrl(path), opts);
   let data = null;
   try { data = await r.json(); } catch { /* empty body */ }
-  // A host-only call without a valid session (e.g. it expired): re-check who we are.
-  if (r.status === 401 && data?.detail === 'Host login required') bus.dispatchEvent(new CustomEvent('auth-required'));
+  // A host-only call without a valid session (e.g. it expired), or a guest whose room code changed: re-check who we are.
+  if (r.status === 401 && (data?.detail === 'Host login required' || data?.detail === CODE_REQUIRED)) bus.dispatchEvent(new CustomEvent('auth-required'));
   if (!r.ok) throw new Error(data?.detail || `${r.status} ${r.statusText}`);
   return data;
 }
@@ -35,6 +38,7 @@ let room = null;
 let connected = false;
 let socket = null;
 let isPlayer = false;   // this tab's socket plays the audio (server says so in 'player' messages)
+let locked = false;     // the server wants the room code before it sends room state
 let claimWaiter = null;
 const subs = new Set();
 const notify = () => subs.forEach((f) => f());
@@ -51,11 +55,18 @@ function connect() {
   url.searchParams.set('clientId', clientId);
   socket = new WebSocket(url);
   socket.onopen = () => { connected = true; notify(); };
-  socket.onclose = () => {
+  socket.onclose = (ev) => {
     connected = false;
     isPlayer = false;
     if (claimWaiter) { claimWaiter.reject(new Error('Connection lost. Try again.')); claimWaiter = null; }
     bus.dispatchEvent(new CustomEvent("player-disconnected"));
+    if (ev.code === WS_CODE_REQUIRED) {
+      // Not joined, or the host made a new room code: wait for the code (joinRoom reconnects).
+      locked = true;
+      room = null;
+      loadMe();
+      return;
+    }
     notify();
     setTimeout(connect, 1500);
   };
@@ -97,19 +108,32 @@ export function claimPlayer(takeover = false) {
 
 // ---------------------------------------------------------------- who am I (host or guest)
 
-let me = null;  // {role: 'host'|'guest', setupNeeded, setupAllowed}
+let me = null;  // {role: 'host'|'guest', joined (has the room code, or is the host), setupNeeded, setupAllowed}
 
 export async function loadMe() {
   try { me = await request('GET', '/api/me'); }
-  catch { me = me || { role: 'guest', setupNeeded: false, setupAllowed: false }; }
+  catch { me = me || { role: 'guest', joined: false, setupNeeded: false, setupAllowed: false }; }
   notify();
   return me;
+}
+
+/** Open the room socket again so the server sees the new cookie (a closed socket reconnects by itself). */
+function reconnect() {
+  if (locked) { locked = false; connect(); }
+  else socket?.close();
 }
 
 /** After login/logout: refresh the role and reconnect so the server sees the new cookie on the socket. */
 export async function roleChanged() {
   await loadMe();
-  socket?.close();
+  reconnect();
+}
+
+/** Join with the room code (typed, or from the QR code's link). Throws the server's message if it's wrong. */
+export async function joinRoom(code) {
+  await request('POST', '/api/join', { code });
+  await loadMe();
+  reconnect();
 }
 
 export function useMe() {

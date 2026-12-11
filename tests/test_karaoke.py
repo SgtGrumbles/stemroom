@@ -47,6 +47,7 @@ class KaraokeTests(unittest.TestCase):
         cls.patcher = patch.object(server.jobs, 'submit', side_effect=submit); cls.patcher.start()
         cls.video = patch.object(library.video.fetcher, 'want'); cls.video.start()  # no network for fake ids
         cls.guest = TestClient(server.app)
+        assert cls.guest.post('/api/join', json={'code': server.auth.room_code()}).status_code == 200
         cls.host = TestClient(server.app, client=('127.0.0.1', 50000))
         creds = {'username': 'host', 'password': 'test-password'}
         if cls.host.post('/api/setup', json=creds).status_code == 409:

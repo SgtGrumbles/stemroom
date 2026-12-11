@@ -339,6 +339,13 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
 .cta .icon-btn { background: color-mix(in srgb, var(--cta-ink) 10%, transparent); border-color: color-mix(in srgb, var(--cta-ink) 35%, transparent); color: var(--cta-ink); }
 .cta .icon-btn:hover { background: color-mix(in srgb, var(--cta-ink) 18%, transparent); }
 .cta input[type="range"] { accent-color: var(--cta-ink); }
+/* Room code beside the join QR code: big, monospaced, easy to read across a room. */
+.room-code-box { display: inline-flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.stage-splash .room-code-box { align-items: center; }
+.room-code { font-family: var(--mono, ui-monospace, monospace); font-weight: 700; letter-spacing: 0.12em; color: var(--text); line-height: 1; }
+.room-code.md { font-size: 30px; }
+.room-code.lg { font-size: clamp(44px, 6vw, 88px); }
+.room-code-input { font-family: var(--mono, ui-monospace, monospace); font-size: 28px; letter-spacing: 0.2em; text-transform: uppercase; text-align: center; }
 .qr { padding: 10px; border-radius: 12px; background: var(--cream); line-height: 0; flex-shrink: 0; }
 .qr svg { display: block; }
 .setting { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 44px; }

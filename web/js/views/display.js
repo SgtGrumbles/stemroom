@@ -1,12 +1,13 @@
 // The TV display (#/display): silent and read-only. Lyrics, singer names, up next and the background
 // video follow the host's playback reports. It never touches the audio engine, never sends anything
-// over the socket and calls no host API, so it needs no login. Click or press F for full screen.
+// over the socket and calls no host API, so it needs no login, only the room code (its link from the
+// Queue page includes it). Click or press F for full screen.
 import { html, useState, useEffect, useRef, singersLabel } from '../lib.js';
 import { api, useRoom, useBus } from '../api.js';
 import { createDisplayClock } from '../clock.mjs';
 import { LyricsView } from '../lyrics.js';
-import { Avatar, QR, Thumb } from '../ui.js';
-import { StageVideo, Names, stageLyrics } from './stage-parts.js';
+import { Avatar, Thumb, useInfo } from '../ui.js';
+import { StageVideo, Names, JoinSplash, stageLyrics } from './stage-parts.js';
 
 function extraOffsetMs() {
   // #/display?offset=120 adds to the room's display offset, for one specific screen.
@@ -16,17 +17,8 @@ function extraOffsetMs() {
 }
 
 function Waiting({ room, entry, song }) {
-  const [info, setInfo] = useState(null);
-  useEffect(() => { if (!entry) api.get('/api/info').then(setInfo).catch(() => {}); }, [entry]);
-  if (!entry) {
-    return html`<div class="stage-splash">
-      <span class="eyebrow amber">The stage is free</span>
-      <span class="big">Who's next?</span>
-      <span class="song">Scan to add a song from your phone</span>
-      ${info && html`<${QR} text=${info.joinUrl} size=${220} label="QR code to add songs" />`}
-      ${info && html`<span class="mono muted">${info.joinUrl}</span>`}
-    </div>`;
-  }
+  const info = useInfo(!entry);
+  if (!entry) return html`<${JoinSplash} info=${info} />`;
   const st = room.stage || {};
   const job = room.jobs?.[entry.songId];
   let status;

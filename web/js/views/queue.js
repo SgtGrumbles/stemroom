@@ -2,7 +2,7 @@ import { LibraryView } from '../library.js';
 // Host home: add songs, watch them get ready, run the queue, remote-control the stage.
 import { html, useState, useEffect, useRef, fmtTime, fmtKey, singersLabel, clamp } from '../lib.js';
 import { api, useRoom, toast, livePosition, reportAge } from '../api.js';
-import { Icon, TopBar, Avatars, Switch, Stepper, QR, Thumb, useClickOutside } from '../ui.js';
+import { Icon, TopBar, Avatars, Switch, Stepper, QR, RoomCode, Thumb, useClickOutside, useInfo } from '../ui.js';
 import { AddSong, uploadFile } from './add.js';
 
 const songOf = (room, e) => room?.songs?.[e?.songId] || {};
@@ -180,12 +180,12 @@ function StageCard({ room }) {
 
 function TvHelp() {
   const [open, setOpen] = useState(false);
-  const [info, setInfo] = useState(null);
-  useEffect(() => { if (open && !info) api.get('/api/info').then(setInfo); }, [open]);
+  const info = useInfo(open);
   return html`<button class="btn line" type="button" aria-expanded=${open} onClick=${() => setOpen(!open)}><${Icon} name="tv" size=${18} />Put the stage on the TV</button>
     ${open && html`<div class="stack" style="gap: 10px; font-size: 15px; line-height: 1.5">
       <span><strong>Sound:</strong> this computer plays it. Open Stage here and tap Play.</span>
-      <span><strong>TV:</strong> open this address in the TV's browser. It shows the lyrics, singers and video, silently, and needs no login.</span>
+      <span><strong>TV:</strong> open this address in the TV's browser. It shows the lyrics, singers and video, silently, and needs no login.
+        The address includes the room code, so a bookmark keeps working until you make a new code.</span>
       ${info && html`<div class="row" style="gap: 14px; align-items: center">
         <${QR} text=${info.displayUrl} size=${96} label="QR code for the TV display page" />
         <strong class="mono" style="word-break: break-all">${info.displayUrl}</strong>
@@ -194,22 +194,36 @@ function TvHelp() {
 }
 
 function GuestsCard() {
-  const [info, setInfo] = useState(null);
-  useEffect(() => { api.get('/api/info').then(setInfo).catch(() => {}); }, []);
+  const info = useInfo();
   return html`<section class="card row wrap" style="gap: 18px; padding: 20px">
     ${info && html`<${QR} text=${info.joinUrl} size=${130} label="QR code to join the party from a phone" />`}
     <div class="stack grow" style="gap: 6px; flex: 1 1 150px">
       <span class="h2" style="font-size: 20px">Guests add songs</span>
-      <span class="hint">Scan with a phone on the same Wi-Fi to add songs from anywhere in the room.</span>
-      ${info && html`<span class="mono" style="font-size: 13px; color: var(--text-2); word-break: break-all">${info.joinUrl}</span>`}
+      <span class="hint">Scan with a phone to add songs. Or open the address and type the room code.</span>
+      ${info && html`<span class="mono" style="font-size: 13px; color: var(--text-2); word-break: break-all">${info.url}/</span>`}
+      ${info && html`<${RoomCode} code=${info.code} size="md" />`}
     </div>
   </section>`;
+}
+
+function NewRoomCode() {
+  const [busy, setBusy] = useState(false);
+  const renew = async () => {
+    if (!confirm('Make a new room code?\n\nEveryone who joined, guests\' phones and the TV display, is disconnected and needs the new code or QR code to get back in.')) return;
+    setBusy(true);
+    try { const r = await api.post('/api/room-code'); toast(`New room code: ${r.code}`); }
+    catch (e) { toast(e.message, true); }
+    finally { setBusy(false); }
+  };
+  return html`<div class="setting"><span>Room code for guests</span>
+    <button class="btn line sm" type="button" disabled=${busy} onClick=${renew}>New room code</button></div>`;
 }
 
 function SettingsCard({ settings }) {
   const set = (b) => api.put('/api/settings', b).catch((e) => toast(e.message, true));
   return html`<section class="card stack" style="gap: 14px">
     <span class="h2" style="font-size: 20px">Party settings</span>
+    <${NewRoomCode} />
     <div class="setting"><label for="s-auto">Start the next singer automatically</label>
       <${Switch} id="s-auto" checked=${settings.autoAdvance} onChange=${(v) => set({ autoAdvance: v })} /></div>
     <div class="setting"><label for="s-count">Countdown between songs</label>

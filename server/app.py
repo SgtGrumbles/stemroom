@@ -99,13 +99,17 @@ async def lifespan(_app):
 app = FastAPI(title="Stemroom", lifespan=lifespan)
 
 
-# Requests a guest (no host session) may make. Everything else under PROTECTED_PREFIXES is
-# host-only, including any route added later, unless it is deliberately listed here.
-GUEST_ROUTES = [
+# Open to anyone: who am I, host login/setup, and joining with the room code.
+OPEN_ROUTES = [
     ("GET", "/api/me"),
-    ("POST", "/api/setup"),
+    ("POST", "/api/setup"),                    # the handler only allows it from this computer
     ("POST", "/api/login"),
     ("POST", "/api/logout"),
+    ("POST", "/api/join"),
+]
+# Requests a guest who joined with the room code may make. Everything else under PROTECTED_PREFIXES
+# is host-only, including any route added later, unless it is deliberately listed here.
+GUEST_ROUTES = [
     ("GET", "/api/state"),
     ("GET", "/api/info"),
     ("POST", "/api/search"),
@@ -117,20 +121,40 @@ GUEST_ROUTES = [
     ("GET", "/media/{song_id}/video.mp4"),     # display background video
 ]
 PROTECTED_PREFIXES = ("/api/", "/media/", "/artwork/", "/exports/")
-_GUEST_PATTERNS = [(m, re.compile("^" + re.sub(r"\\{[^/]+?\\}", "[^/]+", re.escape(p)) + "$")) for m, p in GUEST_ROUTES]
+CODE_REQUIRED = "Room code required"
+
+
+def _patterns(routes):
+    return [(m, re.compile("^" + re.sub(r"\\{[^/]+?\\}", "[^/]+", re.escape(p)) + "$")) for m, p in routes]
+
+
+_OPEN_PATTERNS, _GUEST_PATTERNS = _patterns(OPEN_ROUTES), _patterns(GUEST_ROUTES)
+
+
+def _matches(patterns, method, path):
+    method = "GET" if method == "HEAD" else method
+    return any(m == method and rx.match(path) for m, rx in patterns)
+
+
+def open_route(method: str, path: str) -> bool:
+    return _matches(_OPEN_PATTERNS, method, path)
 
 
 def guest_allowed(method: str, path: str) -> bool:
-    method = "GET" if method == "HEAD" else method
-    return any(m == method and rx.match(path) for m, rx in _GUEST_PATTERNS)
+    """Allowed without a host session (open routes, and guest routes once the guest has joined)."""
+    return open_route(method, path) or _matches(_GUEST_PATTERNS, method, path)
 
 
 @app.middleware("http")
 async def require_host(request, call_next):
-    """Deny by default: protected paths need a host session unless the guest allowlist has them."""
-    path = request.url.path
-    if path.startswith(PROTECTED_PREFIXES) and not guest_allowed(request.method, path) and not auth.is_host(request):
-        return JSONResponse({"detail": "Host login required"}, status_code=401)
+    """Deny by default: protected paths need a host session, except open routes, and guest routes for
+    guests who joined with the room code."""
+    path, method = request.url.path, request.method
+    if path.startswith(PROTECTED_PREFIXES) and not open_route(method, path) and not auth.is_host(request):
+        if not guest_allowed(method, path):
+            return JSONResponse({"detail": "Host login required"}, status_code=401)
+        if not auth.is_guest(request):
+            return JSONResponse({"detail": CODE_REQUIRED}, status_code=401)
     return await call_next(request)
 
 
@@ -185,14 +209,33 @@ async def get_state():
 
 
 def urls():
-    """Addresses for guests and the TV: the public URL when set (HTTPS proxy), otherwise the LAN address."""
+    """Addresses for guests and the TV: the public URL when set (HTTPS proxy), otherwise the LAN address.
+    The join and display links carry the room code, so scanning or bookmarking them lets you in."""
     lan_url = f"http://{lan_ip()}:{config.PORT}"
     base = config.PUBLIC_URL or lan_url
-    return {"lanUrl": lan_url, "url": base, "joinUrl": f"{base}/", "displayUrl": f"{base}/#/display"}
+    code = auth.room_code()
+    return {"lanUrl": lan_url, "url": base, "code": code,
+            "joinUrl": f"{base}/#/?code={code}", "displayUrl": f"{base}/#/display?code={code}"}
 
 
 @app.get("/api/info")
 async def info():
+    # Guest route, so only the host and guests who already joined (the TV's QR code) get here.
+    return urls()
+
+
+@app.post("/api/room-code")
+async def regenerate_room_code():
+    """New room code (host only): every guest and the TV display has to join again."""
+    auth.new_room_code()
+    for sock, role in list(ws_role.items()):
+        if role != "host":
+            clients.discard(sock)  # no more room state, even before its handler notices the close
+            try:
+                await sock.close(code=WS_CODE_REQUIRED, reason=CODE_REQUIRED)
+            except Exception:  # noqa: BLE001
+                pass
+    await broadcast({"type": "roomCode"})  # host screens refresh their QR codes
     return urls()
 
 
@@ -587,12 +630,20 @@ async def exported(name: str):
 
 # ---------------------------------------------------------------- websocket
 
+WS_CODE_REQUIRED = 4401  # close code the app shows as "enter the room code"
+
+
 @app.websocket("/ws")
 async def ws(socket_: WebSocket):
     global player_ws
     await socket_.accept()
+    role = "host" if auth.is_host(socket_) else "guest" if auth.is_guest(socket_) else None
+    if role is None:
+        # Accept first, so the browser sees the code and reason (a refused handshake is an anonymous error).
+        await socket_.close(code=WS_CODE_REQUIRED, reason=CODE_REQUIRED)
+        return
     clients.add(socket_)
-    ws_role[socket_] = "host" if auth.is_host(socket_) else "guest"
+    ws_role[socket_] = role
     ws_client[socket_] = socket_.query_params.get("clientId") or ""
     await socket_.send_text(json.dumps(state_msg()))
     try:

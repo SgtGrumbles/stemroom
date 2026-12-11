@@ -10,6 +10,7 @@ from unittest.mock import patch
 import test_library as fx  # noqa: F401  (sets STEMROOM_DATA and the sample song before the app loads)
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 from server import app as server, auth, catalog
 
 USER, PASSWORD = 'host', 'test-password'
@@ -34,6 +35,7 @@ class AccessTests(unittest.TestCase):
         # it again here would bind the job queue to another event loop.
         cls.host = TestClient(server.app, client=LOCAL)
         cls.guest = TestClient(server.app)   # client host "testclient": not local
+        assert cls.guest.post('/api/join', json={'code': auth.room_code()}).status_code == 200
 
     @classmethod
     def tearDownClass(cls):
@@ -42,7 +44,7 @@ class AccessTests(unittest.TestCase):
     # ------------------------------------------------------------------ setup and login
     def test_01_setup(self):
         me = self.guest.get('/api/me').json()
-        self.assertEqual((me['role'], me['setupNeeded'], me['setupAllowed']), ('guest', True, False))
+        self.assertEqual((me['role'], me['joined'], me['setupNeeded'], me['setupAllowed']), ('guest', True, True, False))
         self.assertEqual(self.guest.post('/api/setup', json={'username': USER, 'password': PASSWORD}).status_code, 403)
         r = self.host.post('/api/setup', json={'username': USER, 'password': PASSWORD})
         self.assertEqual(r.status_code, 200)
@@ -145,12 +147,13 @@ class AccessTests(unittest.TestCase):
 
     def test_09a_public_url(self):
         lan = self.host.get('/api/info').json()
-        self.assertTrue(lan['joinUrl'].startswith('http://'), lan)
+        code = auth.room_code()
+        self.assertEqual(lan['joinUrl'], f"{lan['lanUrl']}/#/?code={code}")
         self.assertIn(':8765', lan['joinUrl'])
         with patch.object(server.config, 'PUBLIC_URL', 'https://karaoke.example.com'):
             info = self.host.get('/api/info').json()
-        self.assertTrue(info['joinUrl'].startswith('https://karaoke.example.com/'), info)
-        self.assertTrue(info['displayUrl'].startswith('https://karaoke.example.com/#/display'), info)
+        self.assertEqual(info['joinUrl'], f'https://karaoke.example.com/#/?code={code}')
+        self.assertEqual(info['displayUrl'], f'https://karaoke.example.com/#/display?code={code}')
         self.assertEqual(info['lanUrl'], lan['lanUrl'])
 
     def test_09_transport_whitelist(self):
@@ -178,6 +181,117 @@ class AccessTests(unittest.TestCase):
                 self.assertEqual(after['current'], before['current'])
                 self.assertNotEqual(after['stage'].get('position'), 99)
             self.assertFalse(self.host.get('/api/state').json()['playerActive'])
+
+
+class RoomCodeTests(unittest.TestCase):
+    """Guests need the room code; the host never does. Runs after AccessTests (a host exists)."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.host = TestClient(server.app, client=LOCAL)
+        assert cls.host.post('/api/login', json={'username': USER, 'password': PASSWORD}).status_code == 200
+
+    def setUp(self):
+        auth._join_fails.clear()
+
+    def tearDown(self):
+        auth._join_fails.clear()  # other test modules' guests share the IP "testclient"
+
+    def join(self, client, code=None):
+        return client.post('/api/join', json={'code': auth.room_code() if code is None else code})
+
+    def test_stranger_gets_nothing(self):
+        stranger = TestClient(server.app)
+        me = stranger.get('/api/me').json()
+        self.assertEqual((me['role'], me['joined']), ('guest', False))
+        for method, path in server.GUEST_ROUTES:
+            r = stranger.request(method, re.sub(r'\{[^}]+\}', 'x', path))
+            self.assertEqual(r.status_code, 401, f'{method} {path}')
+            self.assertEqual(r.json()['detail'], server.CODE_REQUIRED)
+        info = stranger.get('/api/info')
+        self.assertNotIn(auth.room_code(), info.text)
+        with self.assertRaises(WebSocketDisconnect) as ws:
+            with stranger.websocket_connect('/ws') as s:
+                s.receive_json()
+        self.assertEqual(ws.exception.code, server.WS_CODE_REQUIRED)
+        # Open routes still answer: login (wrong password) and join (wrong code).
+        self.assertEqual(stranger.post('/api/login', json={'username': USER, 'password': 'nope-nope'}).status_code, 401)
+        self.assertEqual(self.join(stranger, 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY').status_code, 403)
+
+    def test_code_lets_you_in(self):
+        guest = TestClient(server.app)
+        r = self.join(guest, auth.room_code().lower()[:3] + '-' + auth.room_code().lower()[3:])  # typed loosely
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn(auth.GUEST_COOKIE, r.cookies)
+        self.assertIn('httponly', r.headers['set-cookie'].lower())
+        self.assertNotIn('secure', r.headers['set-cookie'].lower())  # plain http
+        self.assertTrue(guest.get('/api/me').json()['joined'])
+        self.assertEqual(guest.get('/api/state').status_code, 200)
+        info = guest.get('/api/info').json()  # the TV display shows the join QR code
+        self.assertEqual(info['code'], auth.room_code())
+        with guest.websocket_connect('/ws') as s:
+            self.assertEqual(s.receive_json()['type'], 'state')
+        self.assertEqual(guest.get('/api/songs').status_code, 401)  # still not the host
+
+    def test_code_alphabet(self):
+        for _ in range(50):
+            code = auth._new_code()
+            self.assertEqual(len(code), 6)
+            self.assertFalse(set(code) & set('0O1IL'), code)
+
+    def test_wrong_codes_throttled_per_browser(self):
+        wrong = 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY'
+        mistyper = TestClient(server.app)
+        for _ in range(auth.JOIN_FAILS_PER_BROWSER):
+            self.assertEqual(self.join(mistyper, wrong).status_code, 403)
+        self.assertEqual(self.join(mistyper, wrong).status_code, 429)
+        self.assertEqual(self.join(mistyper).status_code, 429)  # even the right code, for a while
+        # Someone else on the same Wi-Fi (same IP, "testclient") still gets in.
+        self.assertEqual(self.join(TestClient(server.app)).status_code, 200)
+
+    def test_wrong_codes_throttled_per_ip(self):
+        wrong = 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY'
+        for _ in range(auth.JOIN_FAILS_PER_IP):
+            self.assertEqual(self.join(TestClient(server.app), wrong).status_code, 403)  # new browser each time
+        self.assertEqual(self.join(TestClient(server.app)).status_code, 429)
+        # Another IP is unaffected.
+        self.assertEqual(self.join(TestClient(server.app, client=('203.0.113.9', 4000))).status_code, 200)
+
+    def test_new_code_logs_guests_out(self):
+        guest = TestClient(server.app)
+        self.assertEqual(self.join(guest).status_code, 200)
+        old = auth.room_code()
+        with guest.websocket_connect('/ws') as g, self.host.websocket_connect('/ws') as h:
+            g.receive_json(); h.receive_json()
+            r = self.host.post('/api/room-code')
+            self.assertEqual(r.status_code, 200)
+            self.assertNotEqual(r.json()['code'], old)
+            with self.assertRaises(WebSocketDisconnect) as closed:
+                while True:
+                    g.receive_json()
+            self.assertEqual(closed.exception.code, server.WS_CODE_REQUIRED)
+            while h.receive_json()['type'] != 'roomCode':
+                pass
+        self.assertEqual(guest.get('/api/state').status_code, 401)
+        self.assertFalse(guest.get('/api/me').json()['joined'])
+        self.assertEqual(self.join(guest, old).status_code, 403)
+        self.assertEqual(self.join(guest).status_code, 200)
+        self.assertEqual(TestClient(server.app).post('/api/room-code').status_code, 401)
+        self.assertEqual(guest.post('/api/room-code').status_code, 401)  # a joined guest can't change it
+
+    def test_code_survives_restart(self):
+        code = auth.room_code()
+        self.assertEqual(catalog.document('roomCode')['code'], code)
+        self.assertNotIn(code, str(self.host.get('/api/state').json()['settings']))  # not broadcast with settings
+
+    def test_host_needs_no_code(self):
+        host = TestClient(server.app)
+        host.post('/api/login', json={'username': USER, 'password': PASSWORD})
+        self.assertTrue(host.get('/api/me').json()['joined'])
+        self.assertEqual(host.get('/api/state').status_code, 200)
+        self.assertEqual(host.get('/api/info').json()['code'], auth.room_code())
+        with host.websocket_connect('/ws') as s:
+            self.assertEqual(s.receive_json()['type'], 'state')
 
 
 def _done():

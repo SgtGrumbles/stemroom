@@ -1,6 +1,6 @@
 // Shared UI pieces: icons, top bar, avatars, small controls, toasts, QR codes.
 import { html, useEffect, useState, useRef, useMemo, initials, SINGER_COLORS } from './lib.js';
-import { api, bus, roleChanged, toast, useRoom } from './api.js';
+import { api, bus, roleChanged, toast, useRoom, useBus } from './api.js';
 import qrcode from '../vendor/qrcode.mjs';
 import { appUrl } from './urls.mjs';
 
@@ -180,6 +180,22 @@ export function QR({ text, size = 150, label }) {
     return `<svg width="${size}" height="${size}" viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${d}" fill="var(--bg)"/></svg>`;
   }, [text, size]);
   return html`<div class="qr" role="img" aria-label=${label || `QR code for ${text}`} dangerouslySetInnerHTML=${{ __html: svg }}></div>`;
+}
+
+/** The room code in large type beside a join QR code, for people who'd rather type it. */
+export function RoomCode({ code, size = 'lg' }) {
+  if (!code) return null;
+  return html`<span class="room-code-box"><span class="eyebrow">Room code</span>
+    <span class=${`room-code ${size}`} aria-label=${`Room code ${code.split('').join(' ')}`}>${code}</span></span>`;
+}
+
+/** /api/info (addresses and the room code; host and joined guests only), refetched when the host makes a new code. */
+export function useInfo(enabled = true) {
+  const [info, setInfo] = useState(null);
+  const load = () => api.get('/api/info').then(setInfo).catch(() => {});
+  useEffect(() => { if (enabled) load(); }, [enabled]);
+  useBus('roomCode', () => { if (enabled) load(); }, [enabled]);
+  return info;
 }
 
 export function Thumb({ src, sm }) {

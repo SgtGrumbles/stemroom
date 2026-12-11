@@ -3,23 +3,14 @@ import { html, useState, useEffect, useRef, useMemo, fmtTime, fmtKey, singersLab
 import { api, useRoom, useBus, send, toast, bus, claimPlayer } from '../api.js';
 import { Engine, computeGains, playableStems } from '../engine.js';
 import { LyricsView, activeLine } from '../lyrics.js';
-import { Icon, Stepper, QR, Avatar, Thumb } from '../ui.js';
-import { StageVideo, Names, stageLyrics as lyricsFor } from './stage-parts.js';
+import { Icon, Stepper, Avatar, Thumb, useInfo } from '../ui.js';
+import { StageVideo, Names, JoinSplash, stageLyrics as lyricsFor } from './stage-parts.js';
 
 const engine = new Engine();
 
 function Splash({ room, entry, song, phase, loadPct, countdown, onStart }) {
-  const [info, setInfo] = useState(null);
-  useEffect(() => { if (!entry) api.get('/api/info').then(setInfo).catch(() => {}); }, [entry]);
-  if (!entry) {
-    return html`<div class="stage-splash">
-      <span class="eyebrow amber">The stage is free</span>
-      <span class="big">Who's next?</span>
-      <span class="song">Scan to add a song from your phone</span>
-      ${info && html`<${QR} text=${info.joinUrl} size=${220} label="QR code to add songs" />`}
-      ${info && html`<span class="mono muted">${info.joinUrl}</span>`}
-    </div>`;
-  }
+  const info = useInfo(!entry);
+  if (!entry) return html`<${JoinSplash} info=${info} />`;
   const job = room.jobs?.[entry.songId];
   let status;
   if (song?.status === 'error' && !job) {

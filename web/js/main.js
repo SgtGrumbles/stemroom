@@ -3,10 +3,10 @@ import { Toasts, TopBar, ConnectionNotice } from './ui.js';
 import { QueueView } from './views/queue.js';
 import { StageView } from './views/stage.js';
 import { StudioView } from './views/studio.js';
-import { JoinView } from './views/join.js';
+import { JoinView, RoomCodeView } from './views/join.js';
 import { LoginView, SetupView } from './views/login.js';
 import { DisplayView } from './views/display.js';
-import { bus, loadMe, useMe } from './api.js';
+import { bus, loadMe, useMe, joinRoom } from './api.js';
 import { ImportDialog, LibraryView } from './library.js';
 
 function parse() {
@@ -15,7 +15,17 @@ function parse() {
   return { parts, params: new URLSearchParams(query || '') };
 }
 
-loadMe();
+// The QR code's link carries the room code (#/?code=… or #/display?code=…&offset=…). Swap it for the
+// guest cookie and take it out of the address bar; other parameters stay.
+let linkCodeError = '';
+const linkCode = parse().params.get('code');
+if (linkCode) {
+  const { parts, params } = parse();
+  params.delete('code');
+  const rest = params.toString();
+  history.replaceState(null, '', `${location.pathname}${location.search}#/${parts.join('/')}${rest ? `?${rest}` : ''}`);
+  joinRoom(linkCode).catch((e) => { linkCodeError = e.message; loadMe(); });
+} else loadMe();
 bus.addEventListener('auth-required', () => loadMe());
 
 function App() {
@@ -33,12 +43,18 @@ function App() {
   useEffect(() => { if (!name && me?.role === 'host') location.replace('#/queue'); }, [name, me?.role]);
   // Pages without the TopBar drop the space reserved for it.
   document.body.classList.toggle('no-shell', join || name === 'display' || me?.role !== 'host');
-  // The join page is open to everyone and has no TopBar.
+  // Guests (phones and the TV) need the room code first; the host never does.
+  if ((join || name === 'display') && !me) return html`<main class="guest"><p class="muted">Connecting…</p></main>`;
+  if ((join || name === 'display') && !me.joined) {
+    document.title = 'Room code · Stemroom';
+    return html`<${RoomCodeView} error=${linkCodeError} /><${Toasts} />`;
+  }
+  // The join page is for guests who joined with the room code (and the host) and has no TopBar.
   if (join) {
     document.title = 'Join the party · Stemroom';
     return html`<${ConnectionNotice}/><${JoinView} /><${ImportDialog}/><${Toasts} />`;
   }
-  // The TV display is public, silent and read-only.
+  // The TV display is silent and read-only (a guest with the room code: its bookmarked link has it).
   if (name === 'display') {
     document.title = 'Display · Stemroom';
     return html`<${DisplayView} />`;
