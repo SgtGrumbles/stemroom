@@ -46,7 +46,7 @@ function Splash({ room, entry, song, phase, loadPct, countdown, onStart }) {
 
 /** Another screen plays the sound: this one (e.g. the host's phone) only steers it. Controls only. */
 function RemoteControls({ room, entry, song }) {
-  const [data, setData] = useState(null);   // only for the sections and whether there's a backing stem
+  const [data, setData] = useState(null);   // only for whether there's a backing stem
   const [, tick] = useState(0);
   const version = entry?.assetVersion || 'original';
   useEffect(() => {
@@ -64,7 +64,6 @@ function RemoteControls({ room, entry, song }) {
   const playing = mine && st.status === 'playing';
   const t = mine ? livePosition(st) : 0;
   const dur = (mine && st.duration) || song?.duration || 0;
-  const sections = data?.sections || [];
   const hasBacking = data?.song?.stems?.some((s) => s.id === 'backing');
   const karaoke = !!song?.karaoke;
   const go = (body) => api.post('/api/transport', body).catch((e) => toast(e.message, true));
@@ -72,20 +71,15 @@ function RemoteControls({ room, entry, song }) {
   const seek = (to) => go({ action: 'seek', t: clamp(to, 0, dur) });
 
   return html`<div class="stage stage-remote">
-    <section aria-label="Song progress" class="stack" style="gap: 8px">
-      ${sections.length > 1 && html`<div class="progress-sections">
-        ${sections.map((s) => html`<button type="button" style=${{ flex: Math.max(0.5, s.end - s.start) }}
-          class=${t >= s.end ? 'past' : t >= s.start ? 'now' : ''} onClick=${() => seek(s.start)}
-          aria-label=${`Jump to ${s.label}`}>${s.label}</button>`)}
-      </div>`}
-      <div class="progress-track" onClick=${(e) => { const r = e.currentTarget.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * dur); }}>
-        <div style=${{ width: `${(t / (dur || 1)) * 100}%` }}></div><i style=${{ left: `${(t / (dur || 1)) * 100}%` }}></i>
-      </div>
-      <div class="times"><span>${fmtTime(t)}</span><span>${fmtTime(dur)}</span></div>
-    </section>
     <section class="remote-controls" aria-label="Singer controls">
       <button class="icon-btn play lg" type="button" aria-label=${playing ? 'Pause' : 'Play'} onClick=${() => go({ action: 'toggle' })}>
         <${Icon} name=${playing ? 'pause' : 'play'} size=${22} /></button>
+      <section aria-label="Song progress" class="stack" style="gap: 8px">
+        <div class="progress-track" onClick=${(e) => { const r = e.currentTarget.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * dur); }}>
+          <div style=${{ width: `${(t / (dur || 1)) * 100}%` }}></div><i style=${{ left: `${(t / (dur || 1)) * 100}%` }}></i>
+        </div>
+        <div class="times"><span>${fmtTime(t)}</span><span>${fmtTime(dur)}</span></div>
+      </section>
       ${!karaoke && (room.settings.output === 'split'
         ? html`<div class="ctl"><span class="ctl-label">Guide vocal</span><span class="mono" style="font-size: 13px; color: var(--amber)">Mixer channel 3</span></div>`
         : html`<div class="ctl">
