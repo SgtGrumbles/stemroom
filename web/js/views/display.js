@@ -6,7 +6,7 @@ import { html, useState, useEffect, useRef, singersLabel } from '../lib.js';
 import { api, useRoom, useBus } from '../api.js';
 import { createDisplayClock } from '../clock.mjs';
 import { LyricsView } from '../lyrics.js';
-import { Avatar, Thumb, useInfo } from '../ui.js';
+import { Avatar, QR, Thumb, useInfo } from '../ui.js';
 import { StageVideo, Names, JoinSplash, stageLyrics } from './stage-parts.js';
 
 function extraOffsetMs() {
@@ -46,6 +46,8 @@ export function DisplayView() {
   const stage = room?.stage;
   const [data, setData] = useState(null);
   const clock = useRef(createDisplayClock()).current;
+  // Join QR code in the corner while a song is on (the free-stage splash has its own, big one).
+  const info = useInfo(!!entry);
   const offsetMs = (room?.settings?.displayOffsetMs || 0) + extraOffsetMs();
   const offsetRef = useRef(offsetMs);
   offsetRef.current = offsetMs;
@@ -107,6 +109,7 @@ export function DisplayView() {
 
   return html`<div class="stage display">
     ${showVideo && html`<${StageVideo} key=${entry.id} songId=${entry.songId} mode=${videoMode} getTime=${getTime} getRate=${getRate} isPlaying=${isPlaying} />`}
+    ${entry && !(singing && karaoke) && info && html`<div class="display-qr"><${QR} text=${info.joinUrl} size=${130} label="QR code to add songs" /></div>`}
     ${!(singing && karaoke) && html`<div class="stage-top">
       <span></span>
       ${singing && html`<div class="stage-title">

@@ -592,6 +592,11 @@ body.no-shell .modal-shade { inset: 0; }
 .stage { top: var(--shell-height); }
 /* TV display: no TopBar, no cursor. */
 .stage.display { top: 0; cursor: none; }
+/* TV: join QR code in the empty top-left corner during songs. Out of the layout, so the lyrics don't move;
+   smaller on narrow screens so it stays clear of the lyric lines. */
+.display-qr { position: absolute; top: 24px; left: clamp(16px, 3vw, 44px); z-index: 1; }
+.display-qr .qr { padding: min(10px, .8vw); }
+.display-qr .qr svg { width: min(130px, 10vw); height: auto; }
 .unlock { top: var(--shell-height); padding:24px; }
 .stage-error { position:absolute;z-index:65;left:20%;right:20%;top:30%; }
 .stage-splash > .thumb { width:128px;height:128px;object-fit:cover;border-radius:16px; }
