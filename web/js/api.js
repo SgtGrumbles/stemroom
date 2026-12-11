@@ -66,6 +66,7 @@ function connect() {
       // Not joined, or the host made a new room code: wait for the code (joinRoom reconnects).
       locked = true;
       room = null;
+      if (me) me = { ...me, joined: false };  // shows the code page even if the /api/me below fails
       loadMe();
       return;
     }
