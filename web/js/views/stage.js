@@ -315,7 +315,7 @@ export function StageView({ active }) {
 
   // Karaoke-ready songs: the video has the lyrics, so it always shows, whole, instead of our lyrics.
   const karaoke = !!song?.karaoke;
-  const videoMode = karaoke ? 'karaoke' : room.settings.video || 'dim';
+  const videoMode = karaoke ? 'karaoke' : room.settings.video;
   const showVideo = singing && data && videoMode !== 'off' && song?.source?.type === 'youtube';
 
   return html`<div class=${'stage' + (hide ? ' hide-cursor' : '')}>

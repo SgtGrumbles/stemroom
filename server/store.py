@@ -96,13 +96,16 @@ DEFAULT_SETTINGS = {
     "autoAdvance": True,
     "countdown": 10,
     "defaultGuide": 0.0,      # lead vocal kept in new songs' mixes (0 = pure karaoke)
-    "quality": "best",       # best | fast
+    "quality": "best",       # see SETTING_CHOICES
     "naturalVoice": True,    # formant compensation when changing key
-    "video": "dim",          # Stage background music video: dim | blur | off
+    "video": "dim",          # Stage background music video: shown as is, darkened, or none
     "displayOffsetMs": 0,    # TV display lyrics: + shows them earlier (audio delay on the player side)
     "theme": "duet",         # the host's theme; the TV display follows it (each device keeps its own otherwise)
-    "output": "stereo",      # Stage audio: stereo | split (song on channels 1-2, guide vocal on 3)
+    "output": "stereo",      # Stage audio: stereo, or split (song on channels 1-2, guide vocal on 3)
 }
+# Settings with a fixed set of values. A saved value no longer listed here (e.g. video "blur", dropped)
+# falls back to its default when the room loads.
+SETTING_CHOICES = {"quality": ("best", "fast"), "video": ("on", "dim", "off"), "output": ("stereo", "split")}
 
 
 class Room:
@@ -118,7 +121,8 @@ class Room:
                 mix.setdefault('duet', [line.get('singer') for line in lines])
                 catalog.save_mix(song['id'], 'Default', mix, song.get('assetVersion','original'))
         data = catalog.document('room') or _read(self.path, {}) or {}
-        self.settings = {**DEFAULT_SETTINGS, **data.get("settings", {})}
+        saved = {k: v for k, v in data.get("settings", {}).items() if v in SETTING_CHOICES.get(k, (v,))}
+        self.settings = {**DEFAULT_SETTINGS, **saved}
         self.queue = data.get("queue", [])
         self.current = data.get("current")
         self.history = data.get("history", [])

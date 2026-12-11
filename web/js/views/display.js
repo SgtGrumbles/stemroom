@@ -104,7 +104,7 @@ export function DisplayView() {
   const next = room.queue[0];
   const nextSong = next && room.songs[next.songId];
   const karaoke = !!song?.karaoke;   // the video has the lyrics: show it whole, no lyrics or top bar over it
-  const videoMode = karaoke ? 'karaoke' : room.settings.video || 'dim';
+  const videoMode = karaoke ? 'karaoke' : room.settings.video;
   const showVideo = singing && videoMode !== 'off' && song?.source?.type === 'youtube';
 
   return html`<div class="stage display">

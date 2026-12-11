@@ -205,5 +205,16 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(catalog.mixes(dsid),[])
         self.assertEqual(self.client.get(f"/api/collections/{c['id']}/songs").json(),[])
         self.assertNotIn(dsid,[s['id'] for s in self.client.get('/api/library').json()['songs']])
+    def test_13_saved_setting_no_longer_offered_falls_back_to_default(self):
+        doc=catalog.document('room')
+        try:
+            catalog.document('room',{**doc,'settings':{**doc.get('settings',{}),'video':'blur','quality':'fast','countdown':20}})
+            settings=store.Room().settings
+            self.assertEqual(settings['video'],'dim')   # Blurred was dropped
+            self.assertEqual(settings['quality'],'fast'); self.assertEqual(settings['countdown'],20)
+            self.assertEqual(self.client.put('/api/settings',json={'video':'blur'}).status_code,400)
+            self.assertEqual(self.client.put('/api/settings',json={'video':'on'}).json()['video'],'on')
+        finally:
+            catalog.document('room',doc)
 
 if __name__=='__main__': unittest.main()

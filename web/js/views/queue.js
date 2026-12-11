@@ -246,8 +246,8 @@ function SettingsCard({ settings }) {
     <div class="stack" style="gap: 8px">
       <span style="font-size: 15px">Music video behind the lyrics</span>
       <div class="seg" role="group" aria-label="Music video behind the lyrics">
-        <button type="button" aria-pressed=${(settings.video || 'dim') === 'dim'} onClick=${() => set({ video: 'dim' })}>Dimmed</button>
-        <button type="button" aria-pressed=${settings.video === 'blur'} onClick=${() => set({ video: 'blur' })}>Blurred</button>
+        <button type="button" aria-pressed=${settings.video === 'on'} onClick=${() => set({ video: 'on' })}>On</button>
+        <button type="button" aria-pressed=${settings.video === 'dim'} onClick=${() => set({ video: 'dim' })}>Dimmed</button>
         <button type="button" aria-pressed=${settings.video === 'off'} onClick=${() => set({ video: 'off' })}>Off</button>
       </div>
     </div>

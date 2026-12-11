@@ -69,7 +69,8 @@ export function cropBars(v) {
 // The song's muted music video behind the lyrics (downloaded by the server; 404 = plain background).
 // The caller supplies the clock (Stage: the audio engine; display: the host's reported position):
 // the video follows its speed and is pulled back when it drifts.
-// mode 'karaoke': the video *is* the lyrics, so it is shown whole (no crop, no shade, letterboxed).
+// mode 'dim': darkened under the lyrics; 'on': as is; 'karaoke': the video *is* the lyrics, so it is shown
+// whole (no crop, no shade, letterboxed).
 export function StageVideo({ songId, mode, getTime, getRate, isPlaying }) {
   const crop = mode !== 'karaoke';
   // The sync loop below is set up once, so it reads the clock through a ref: the display's
@@ -96,7 +97,7 @@ export function StageVideo({ songId, mode, getTime, getRate, isPlaying }) {
   if (!ok) return null;
   return html`<div class=${'stage-video ' + mode} aria-hidden="true">
     <video ref=${ref} muted playsinline preload="auto" src=${appUrl(`/media/${songId}/video.mp4`)} onError=${() => setOk(false)}></video>
-    ${crop && html`<div class="stage-video-shade"></div>`}
+    ${mode === 'dim' && html`<div class="stage-video-shade"></div>`}
   </div>`;
 }
 
