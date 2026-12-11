@@ -240,8 +240,8 @@ function SettingsCard({ settings }) {
     <div class="stack" style="gap: 8px">
       <span style="font-size: 15px">Separation quality</span>
       <div class="seg" role="group" aria-label="Separation quality">
-        <button type="button" aria-pressed=${settings.quality === 'best'} onClick=${() => set({ quality: 'best' })}>Best · ~2 min</button>
-        <button type="button" aria-pressed=${settings.quality === 'fast'} onClick=${() => set({ quality: 'fast' })}>Fast · ~20 s</button>
+        <button type="button" aria-pressed=${settings.quality === 'best'} onClick=${() => set({ quality: 'best' })}>Best</button>
+        <button type="button" aria-pressed=${settings.quality === 'fast'} onClick=${() => set({ quality: 'fast' })}>Fast</button>
       </div>
       <span class="hint">Best also splits lead from backing vocals. Fast is handy when someone wants to sing right now.</span>
     </div>
