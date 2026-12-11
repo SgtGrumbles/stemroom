@@ -66,7 +66,7 @@ Any host page a guest opens shows the host login, so the host logs in at `#/queu
 `GUEST_ROUTES` (`server/app.py`), which also need the room code, or `OPEN_ROUTES` (who am I, log in, join).
 A host stays logged in for 30 days on that browser.
 
-**Room code.** Six letters and digits (no 0/O, 1/I/L), shown in large type beside each join QR code.
+**Room code.** Four letters (A–Z), shown in large type beside each join QR code.
 Joining gives the browser a guest cookie tied to the current code. The code stays the same across
 restarts; **New room code** in Party settings makes a new one, which disconnects every guest and the TV
 display until they scan the new QR code or type the new code. Wrong codes are throttled per browser and,

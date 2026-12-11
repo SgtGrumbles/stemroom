@@ -217,7 +217,7 @@ class RoomCodeTests(unittest.TestCase):
         self.assertEqual(ws.exception.code, server.WS_CODE_REQUIRED)
         # Open routes still answer: login (wrong password) and join (wrong code).
         self.assertEqual(stranger.post('/api/login', json={'username': USER, 'password': 'nope-nope'}).status_code, 401)
-        self.assertEqual(self.join(stranger, 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY').status_code, 403)
+        self.assertEqual(self.join(stranger, 'ZZZZ' if auth.room_code() != 'ZZZZ' else 'YYYY').status_code, 403)
 
     def test_code_lets_you_in(self):
         guest = TestClient(server.app)
@@ -237,11 +237,14 @@ class RoomCodeTests(unittest.TestCase):
     def test_code_alphabet(self):
         for _ in range(50):
             code = auth._new_code()
-            self.assertEqual(len(code), 6)
-            self.assertFalse(set(code) & set('0O1IL'), code)
+            self.assertEqual(len(code), 4)
+            self.assertTrue(code.isalpha() and code.isupper(), code)
+        # A stored code in an older format (6 characters) is replaced by a new one.
+        catalog.document('roomCode', {**catalog.document('roomCode'), 'code': 'ABC234'})
+        self.assertRegex(auth.room_code(), r'^[A-Z]{4}$')
 
     def test_wrong_codes_throttled_per_browser(self):
-        wrong = 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY'
+        wrong = 'ZZZZ' if auth.room_code() != 'ZZZZ' else 'YYYY'
         mistyper = TestClient(server.app)
         for _ in range(auth.JOIN_FAILS_PER_BROWSER):
             self.assertEqual(self.join(mistyper, wrong).status_code, 403)
@@ -251,7 +254,7 @@ class RoomCodeTests(unittest.TestCase):
         self.assertEqual(self.join(TestClient(server.app)).status_code, 200)
 
     def test_wrong_codes_throttled_per_ip(self):
-        wrong = 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY'
+        wrong = 'ZZZZ' if auth.room_code() != 'ZZZZ' else 'YYYY'
         for _ in range(auth.JOIN_FAILS_PER_IP):
             self.assertEqual(self.join(TestClient(server.app), wrong).status_code, 403)  # new browser each time
         self.assertEqual(self.join(TestClient(server.app)).status_code, 429)
@@ -346,7 +349,7 @@ class ProxyTests(unittest.TestCase):
         self.assertNotIn('; secure', r.headers['set-cookie'].lower())
 
     def test_throttle_counts_the_real_ip(self):
-        wrong = 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY'
+        wrong = 'ZZZZ' if auth.room_code() != 'ZZZZ' else 'YYYY'
         for _ in range(auth.JOIN_FAILS_PER_IP):
             behind_proxy().post('/api/join', headers={'X-Forwarded-For': '203.0.113.5'}, json={'code': wrong})
         self.assertEqual(behind_proxy().post('/api/join', headers={'X-Forwarded-For': '203.0.113.5'},

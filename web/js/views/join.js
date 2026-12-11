@@ -9,7 +9,7 @@ export function RoomCodeView({ error: linkError = '' }) {
   const [code, setCode] = useState('');
   const [error, setError] = useState(linkError);
   const [busy, setBusy] = useState(false);
-  const clean = code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const clean = code.toUpperCase().replace(/[^A-Z]/g, '');
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setError('');
@@ -22,11 +22,11 @@ export function RoomCodeView({ error: linkError = '' }) {
     <h1>Enter room code</h1>
     <p class="hint" style="margin: 0">Scan the QR code on the party screen, or type the code shown next to it.</p>
     <form class="stack" style="gap: 12px" onSubmit=${submit}>
-      <label class="field accent"><input class="room-code-input" aria-label="Room code" placeholder="ABC123" value=${code}
-        maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" autoFocus
+      <label class="field accent"><input class="room-code-input" aria-label="Room code" placeholder="ABCD" value=${code}
+        maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" autoFocus
         onInput=${(e) => setCode(e.target.value.toUpperCase())} /></label>
       ${error && html`<p class="pill err" role="alert" style="white-space: normal">${error}</p>`}
-      <button class="btn primary lg" type="submit" disabled=${busy || clean.length < 6}>${busy ? 'Joining…' : 'Join'}</button>
+      <button class="btn primary lg" type="submit" disabled=${busy || clean.length < 4}>${busy ? 'Joining…' : 'Join'}</button>
     </form>
     <p class="hint" style="margin: 0">Hosting? <a href="#/queue"><strong>Log in →</strong></a></p>
   </main>`;

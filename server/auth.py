@@ -26,9 +26,9 @@ BROWSER_COOKIE = "stemroom_browser"   # only to count wrong room codes per brows
 SESSION_DAYS = 30
 SESSION_SECONDS = SESSION_DAYS * 24 * 3600
 
-# Room codes: no 0/O, 1/I/L, so they are easy to read off a screen and type.
-CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
-CODE_LENGTH = 6
+# Room codes: 4 letters, easy to read off a screen and type. Enough to keep strangers out, with the throttle below.
+CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+CODE_LENGTH = 4
 # Wrong codes allowed per minute. Everyone on the home Wi-Fi shares one public IP behind the proxy,
 # so the IP limit is high; one browser gets far fewer tries.
 JOIN_WINDOW = 60.0
@@ -90,6 +90,8 @@ def _room() -> dict:
     data = catalog.document("roomCode")
     if not data:
         data = catalog.document("roomCode", {"code": _new_code(), "secret": secrets.token_hex(32)})
+    elif len(data["code"]) != CODE_LENGTH or set(data["code"]) - set(CODE_ALPHABET):
+        data = catalog.document("roomCode", {**data, "code": _new_code()})  # a code in an older format
     return data
 
 
