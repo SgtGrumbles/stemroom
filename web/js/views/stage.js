@@ -1,6 +1,6 @@
 // The big screen: plays the current song and shows the lyrics. Every other device is a remote.
 import { html, useState, useEffect, useRef, useMemo, fmtTime, fmtKey, singersLabel, clamp, SINGER_COLORS } from '../lib.js';
-import { api, useRoom, useBus, send, toast, bus, claimPlayer } from '../api.js';
+import { api, useRoom, useBus, send, toast, bus, claimPlayer, livePosition } from '../api.js';
 import { Engine, computeGains, playableStems } from '../engine.js';
 import { LyricsView, activeLine } from '../lyrics.js';
 import { Icon, Stepper, Avatar, Thumb, useInfo } from '../ui.js';
@@ -41,6 +41,71 @@ function Splash({ room, entry, song, phase, loadPct, countdown, onStart }) {
     <span class="big"><${Names} singers=${entry.singers} /></span>
     <span class="song">${song?.title || '…'}${song?.artist ? html` <span class="dim">· ${song.artist}</span>` : ''}</span>
     ${status}
+  </div>`;
+}
+
+/** Another screen plays the sound: this one (e.g. the host's phone) only steers it. Controls only. */
+function RemoteControls({ room, entry, song }) {
+  const [data, setData] = useState(null);   // only for the sections and whether there's a backing stem
+  const [, tick] = useState(0);
+  const version = entry?.assetVersion || 'original';
+  useEffect(() => {
+    setData(null);
+    if (!entry || song?.status !== 'ready') return;
+    let cancelled = false;
+    api.get(`/api/songs/${entry.songId}?version=${version}`).then((d) => { if (!cancelled) setData(d); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [entry?.songId, version, song?.status]);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 250); return () => clearInterval(t); }, []);
+
+  if (!entry) return html`<div class="stage stage-remote"><p class="muted">Nothing on stage.</p></div>`;
+  const st = room.stage || {};
+  const mine = st.entryId === entry.id;
+  const playing = mine && st.status === 'playing';
+  const t = mine ? livePosition(st) : 0;
+  const dur = (mine && st.duration) || song?.duration || 0;
+  const sections = data?.sections || [];
+  const hasBacking = data?.song?.stems?.some((s) => s.id === 'backing');
+  const karaoke = !!song?.karaoke;
+  const go = (body) => api.post('/api/transport', body).catch((e) => toast(e.message, true));
+  const patch = (b) => api.patch(`/api/queue/${entry.id}`, b).catch((e) => toast(e.message, true));
+  const seek = (to) => go({ action: 'seek', t: clamp(to, 0, dur) });
+
+  return html`<div class="stage stage-remote">
+    <section aria-label="Song progress" class="stack" style="gap: 8px">
+      ${sections.length > 1 && html`<div class="progress-sections">
+        ${sections.map((s) => html`<button type="button" style=${{ flex: Math.max(0.5, s.end - s.start) }}
+          class=${t >= s.end ? 'past' : t >= s.start ? 'now' : ''} onClick=${() => seek(s.start)}
+          aria-label=${`Jump to ${s.label}`}>${s.label}</button>`)}
+      </div>`}
+      <div class="progress-track" onClick=${(e) => { const r = e.currentTarget.getBoundingClientRect(); seek(((e.clientX - r.left) / r.width) * dur); }}>
+        <div style=${{ width: `${(t / (dur || 1)) * 100}%` }}></div><i style=${{ left: `${(t / (dur || 1)) * 100}%` }}></i>
+      </div>
+      <div class="times"><span>${fmtTime(t)}</span><span>${fmtTime(dur)}</span></div>
+    </section>
+    <section class="remote-controls" aria-label="Singer controls">
+      <button class="icon-btn play lg" type="button" aria-label=${playing ? 'Pause' : 'Play'} onClick=${() => go({ action: 'toggle' })}>
+        <${Icon} name=${playing ? 'pause' : 'play'} size=${22} /></button>
+      ${!karaoke && (room.settings.output === 'split'
+        ? html`<div class="ctl"><span class="ctl-label">Guide vocal</span><span class="mono" style="font-size: 13px; color: var(--amber)">Mixer channel 3</span></div>`
+        : html`<div class="ctl">
+          <div class="kv"><label class="ctl-label" for="rc-guide">Guide vocal</label>
+            <span class="mono" style="font-size: 13px; color: var(--amber)">${entry.guide === 0 ? 'Off' : `${Math.round(entry.guide * 100)}%`}</span></div>
+          <input id="rc-guide" type="range" min="0" max="100" value=${Math.round(entry.guide * 100)} onChange=${(e) => patch({ guide: e.target.value / 100 })} />
+        </div>`)}
+      <div class="row" style="gap: 28px; justify-content: center">
+        <div class="ctl center"><span class="ctl-label">Key</span>
+          <${Stepper} label="key" value=${entry.key} format=${fmtKey} min=${-7} max=${7}
+            onDown=${() => patch({ key: entry.key - 1 })} onUp=${() => patch({ key: entry.key + 1 })} /></div>
+        <div class="ctl center"><span class="ctl-label">Speed</span>
+          <${Stepper} label="speed" value=${Math.round(entry.tempo * 100)} unitLabel="%" min=${60} max=${140}
+            onDown=${() => patch({ tempo: clamp(+(entry.tempo - 0.05).toFixed(2), 0.6, 1.4) })}
+            onUp=${() => patch({ tempo: clamp(+(entry.tempo + 0.05).toFixed(2), 0.6, 1.4) })} /></div>
+      </div>
+      ${hasBacking && html`<button class="btn" type="button" aria-pressed=${entry.backing !== false} onClick=${() => patch({ backing: entry.backing === false })}>
+        <${Icon} name="users" size=${18} />Backing vocals ${entry.backing === false ? 'off' : 'on'}</button>`}
+      <button class="btn" type="button" onClick=${() => go({ action: 'next' })}>Next singer<${Icon} name="next" size=${18} /></button>
+    </section>
   </div>`;
 }
 
@@ -240,6 +305,8 @@ export function StageView({ active }) {
   };
 
   if (!room) return html`<div class="stage"><p class="muted">Connecting…</p></div>`;
+  // The first screen to start playing keeps the sound; any other host screen is a remote.
+  if (!ownsPlayer && room.playerActive) return html`<${RemoteControls} room=${room} entry=${entry} song=${song} />`;
 
   const patch = (b) => entry && api.patch(`/api/queue/${entry.id}`, b).catch((e) => toast(e.message, true));
   const singing = ownsPlayer && (phase === 'playing' || phase === 'paused');
@@ -325,13 +392,13 @@ export function StageView({ active }) {
 
     ${loadError && unlocked && html`<div class="stage-error card"><p>${loadError}</p><button class="btn" onClick=${()=>{setUnlocked(false);loadedFor.current=null;}}>Retry loading audio</button></div>`}
     ${!unlocked && html`<button class="unlock" type="button" onClick=${async () => {
-      try { await engine.resume(); await claimPlayer(!!room.playerActive); setUnlocked(true); }
+      try { await engine.resume(); await claimPlayer(); setUnlocked(true); }
       catch(e) { toast(e.message,true); }
     }}>
       <span class="stack" style="gap: 14px; align-items: center">
         <span class="icon-btn play lg" aria-hidden="true"><${Icon} name="play" size=${24} /></span>
-        <span class="display" style="font-size: 34px; font-weight: 700">${room.playerActive && !ownsPlayer ? "Play on this screen" : "Tap to open the stage"}</span>
-        <span class="muted">${room.playerActive && !ownsPlayer ? 'This moves playback here from the other screen.' : 'Sound continues when you switch between Queue, Stage and Studio. Press F for full screen.'}</span>
+        <span class="display" style="font-size: 34px; font-weight: 700">Tap to open the stage</span>
+        <span class="muted">Sound continues when you switch between Queue, Stage and Studio. Press F for full screen.</span>
       </span>
     </button>`}
   </div>`;
