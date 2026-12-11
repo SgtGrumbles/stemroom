@@ -6,10 +6,12 @@
 #   $env:STEMROOM_PORT = 8765    port (default 8765)
 . (Join-Path $PSScriptRoot 'scripts\windows\env.ps1')
 
-# AMD ROCm leaves hundreds of empty comgr-* folders in TEMP for every separated song. Nothing is
-# processing yet, so remove the ones that hold no files.
+# AMD ROCm leaves hundreds of empty comgr-* folders in TEMP for every separated song. TEMP is <base>\tmp
+# (env.ps1), so only Stemroom's own temp folder is touched. Remove the ones that hold no files and are over
+# 10 minutes old (a server already running, e.g. start.ps1 run twice, may have just made one).
+$cutoff = (Get-Date).AddMinutes(-10)
 Get-ChildItem $env:TEMP -Directory -Filter 'comgr-*' -ErrorAction SilentlyContinue |
-    Where-Object { -not (Get-ChildItem $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 1) } |
+    Where-Object { $_.LastWriteTime -lt $cutoff -and -not (Get-ChildItem $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 1) } |
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
 
 Set-Location $App
