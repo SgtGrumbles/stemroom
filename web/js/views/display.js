@@ -109,7 +109,8 @@ export function DisplayView() {
 
   return html`<div class="stage display">
     ${showVideo && html`<${StageVideo} key=${entry.id} songId=${entry.songId} mode=${videoMode} getTime=${getTime} getRate=${getRate} isPlaying=${isPlaying} />`}
-    ${entry && !(singing && karaoke) && info && html`<div class="display-qr"><${QR} text=${info.joinUrl} size=${130} label="QR code to add songs" /></div>`}
+    ${entry && !(singing && karaoke) && info && html`<div class="display-qr"><${QR} text=${info.joinUrl} size=${104} label="QR code to add songs" />
+      <span class="display-qr-label">Scan to add a song</span></div>`}
     ${!(singing && karaoke) && html`<div class="stage-top">
       <span></span>
       ${singing && html`<div class="stage-title">

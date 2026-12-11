@@ -426,8 +426,6 @@ input[type="checkbox"] { accent-color: var(--amber); width: 22px; height: 22px; 
 .section-tag { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--amber); color: var(--amber); font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; min-height: 27px; }
 .section-tag.hidden { visibility: hidden; }
 .lyrics-header { flex: 0 0 clamp(62px, 10vh, 78px); display: flex; align-items: center; justify-content: center; width: 100%; }
-/* Stage and TV: the section bubble sits a little closer to the singer / song title above it. */
-.stage .lyrics-header { margin-top: -10px; }
 .vocal-countdown { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 6px 20px; border: 1px solid var(--amber); border-radius: 18px; background: var(--amber-soft); color: var(--amber); }
 .vocal-countdown-label { font-size: clamp(11px, 1.3vw, 15px); font-weight: 700; text-transform: uppercase; letter-spacing: .1em; }
 .vocal-countdown-number { font-family: var(--mono); font-size: clamp(32px, 4.5vw, 52px); font-variant-numeric: tabular-nums; line-height: 1.1; animation: vocal-countdown-flash 850ms ease-out both; }
@@ -594,9 +592,10 @@ body.no-shell .modal-shade { inset: 0; }
 .stage.display { top: 0; cursor: none; }
 /* TV: join QR code in the empty top-left corner during songs. Out of the layout, so the lyrics don't move;
    smaller on narrow screens so it stays clear of the lyric lines. */
-.display-qr { position: absolute; top: 24px; left: clamp(16px, 3vw, 44px); z-index: 1; }
-.display-qr .qr { padding: min(10px, .8vw); }
-.display-qr .qr svg { width: min(130px, 10vw); height: auto; }
+.display-qr { position: absolute; top: 24px; left: clamp(16px, 3vw, 44px); z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.display-qr .qr { padding: min(8px, .65vw); }
+.display-qr .qr svg { width: min(104px, 8vw); height: auto; }
+.display-qr-label { font-size: clamp(12px, .9vw, 17px); font-weight: 700; color: var(--text); text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.8); white-space: nowrap; }
 .unlock { top: var(--shell-height); padding:24px; }
 .stage-error { position:absolute;z-index:65;left:20%;right:20%;top:30%; }
 .stage-splash > .thumb { width:128px;height:128px;object-fit:cover;border-radius:16px; }
