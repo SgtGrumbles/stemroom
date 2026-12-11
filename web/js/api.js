@@ -39,6 +39,7 @@ let connected = false;
 let socket = null;
 let isPlayer = false;   // this tab's socket plays the audio (server says so in 'player' messages)
 let locked = false;     // the server wants the room code before it sends room state
+let authGen = 0;        // bumped when the cookies change (join, login, logout), so stale refusals are ignored
 let claimWaiter = null;
 const subs = new Set();
 const notify = () => subs.forEach((f) => f());
@@ -50,6 +51,7 @@ function stamp(stage) {
 }
 
 function connect() {
+  const gen = authGen;   // which cookies this socket was opened with
   const url = new URL(appUrl('/ws'));
   url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
   url.searchParams.set('clientId', clientId);
@@ -60,7 +62,7 @@ function connect() {
     isPlayer = false;
     if (claimWaiter) { claimWaiter.reject(new Error('Connection lost. Try again.')); claimWaiter = null; }
     bus.dispatchEvent(new CustomEvent("player-disconnected"));
-    if (ev.code === WS_CODE_REQUIRED) {
+    if (ev.code === WS_CODE_REQUIRED && gen === authGen) {
       // Not joined, or the host made a new room code: wait for the code (joinRoom reconnects).
       locked = true;
       room = null;
@@ -68,7 +70,8 @@ function connect() {
       return;
     }
     notify();
-    setTimeout(connect, 1500);
+    // A socket opened before joining or logging in: reconnect right away with the new cookie.
+    setTimeout(connect, gen === authGen ? 1500 : 0);
   };
   socket.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
@@ -119,8 +122,9 @@ export async function loadMe() {
 
 /** Open the room socket again so the server sees the new cookie (a closed socket reconnects by itself). */
 function reconnect() {
+  authGen++;
   if (locked) { locked = false; connect(); }
-  else socket?.close();
+  else socket?.close();   // its onclose reconnects at once, since it was opened before this change
 }
 
 /** After login/logout: refresh the role and reconnect so the server sees the new cookie on the socket. */
