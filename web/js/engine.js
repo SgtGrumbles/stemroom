@@ -160,6 +160,9 @@ export class Engine extends EventTarget {
     this.duration = Math.max(...decoded.map((b) => b.length)) / ctx.sampleRate;
     this._t = 0;
     this._tAt = ctx.currentTime;
+    // Build the key/speed node now, in the background, so the first key or speed change is instant.
+    // It stays unconnected (no CPU) until used. Needs AudioWorklet: HTTPS or localhost only.
+    if (ctx.audioWorklet) this._ensureStretch().catch((e) => console.warn('Key/speed unavailable:', e));
     return true;
   }
 
@@ -194,8 +197,7 @@ export class Engine extends EventTarget {
       node.setUpdateInterval(0.05, (t) => {
         if (this._mode === 'stretch') { this._t = t; this._tAt = ctx.currentTime; }
       });
-      const split = ctx.createChannelSplitter(n);
-      node.connect(split);
+      const split = ctx.createChannelSplitter(n);  // node -> split only while it plays (_start)
       this.stems.forEach((s, i) => {
         const merge = ctx.createChannelMerger(2);
         split.connect(merge, 2 * i, 0);
@@ -224,7 +226,11 @@ export class Engine extends EventTarget {
       for (const s of this.sources) { try { s.stop(); } catch { /* never started */ } s.disconnect(); }
       this.sources = null;
     }
-    if (this._mode === 'stretch' && this.stretch) this.stretch.schedule({ active: false });
+    if (this._mode === 'stretch' && this.stretch) {
+      this.stretch.schedule({ active: false });
+      // Unconnected, the worklet isn't run: an idle one still costs as much CPU as a playing one.
+      this.stretch.disconnect();
+    }
     this._mode = null;
   }
 
@@ -233,6 +239,7 @@ export class Engine extends EventTarget {
     this._stopOutput();
     this._t = t;
     if (mode === 'stretch') {
+      this.stretch.connect(this.split);
       this.stretch.schedule({ active: true, input: t, rate: this.rate, semitones: this.semitones });
       this._tAt = this.ctx.currentTime;
     } else {
