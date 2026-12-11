@@ -11,6 +11,7 @@ import test_library as fx  # noqa: F401  (sets STEMROOM_DATA and the sample song
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 from server import app as server, auth, catalog
 
 USER, PASSWORD = 'host', 'test-password'
@@ -292,6 +293,67 @@ class RoomCodeTests(unittest.TestCase):
         self.assertEqual(host.get('/api/info').json()['code'], auth.room_code())
         with host.websocket_connect('/ws') as s:
             self.assertEqual(s.receive_json()['type'], 'state')
+
+
+PROXY = ('192.168.1.20', 40000)   # a reverse proxy elsewhere on the LAN
+
+
+def behind_proxy(trusted='192.168.1.20'):
+    """The app as uvicorn serves it with FORWARDED_ALLOW_IPS=<the proxy>: client and scheme come from the headers."""
+    return TestClient(ProxyHeadersMiddleware(server.app, trusted_hosts=trusted), client=PROXY)
+
+
+class ProxyTests(unittest.TestCase):
+    """Behind an HTTPS reverse proxy: Secure cookies, and host setup only from this computer directly."""
+
+    def setUp(self):
+        auth._join_fails.clear()
+
+    def tearDown(self):
+        auth._join_fails.clear()
+
+    def setup_status(self, client, headers=None):
+        with patch.object(auth, 'host_exists', return_value=False):  # reach the is_local check
+            return client.post('/api/setup', headers=headers or {}, json={'username': 'x', 'password': 'another-pass'}).status_code
+
+    def test_setup_refused_through_proxy(self):
+        direct = TestClient(server.app, client=LOCAL)
+        self.assertTrue(direct.get('/api/me').json()['setupAllowed'])
+        # Proxy not trusted: the client is the proxy's LAN address.
+        self.assertEqual(self.setup_status(TestClient(server.app, client=PROXY)), 403)
+        self.assertEqual(self.setup_status(TestClient(server.app, client=PROXY), {'X-Forwarded-For': '127.0.0.1'}), 403)
+        # Proxy on this computer, headers not trusted: localhost, but forwarded.
+        self.assertEqual(self.setup_status(direct, {'X-Forwarded-For': '203.0.113.5'}), 403)
+        self.assertEqual(self.setup_status(direct, {'X-Real-IP': '203.0.113.5'}), 403)
+        self.assertEqual(self.setup_status(direct, {'Forwarded': 'for=203.0.113.5'}), 403)
+        # Proxy trusted: the client is the real remote address...
+        self.assertEqual(self.setup_status(behind_proxy(), {'X-Forwarded-For': '203.0.113.5', 'X-Forwarded-Proto': 'https'}), 403)
+        # ...or whatever the header says, even 127.0.0.1 (trusting every address, FORWARDED_ALLOW_IPS=*).
+        spoof = {'X-Forwarded-For': '127.0.0.1', 'X-Forwarded-Proto': 'https'}
+        self.assertEqual(self.setup_status(behind_proxy('*'), spoof), 403)
+        self.assertFalse(behind_proxy('*').get('/api/me', headers=spoof).json()['setupAllowed'])
+
+    def test_secure_cookies_over_https(self):
+        https = {'X-Forwarded-For': '203.0.113.5', 'X-Forwarded-Proto': 'https'}
+        r = behind_proxy().post('/api/login', headers=https, json={'username': USER, 'password': PASSWORD})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertIn('; secure', r.headers['set-cookie'].lower())
+        r = behind_proxy().post('/api/join', headers=https, json={'code': auth.room_code()})
+        cookies = r.headers.get_list('set-cookie')
+        self.assertTrue(cookies and all('; secure' in c.lower() for c in cookies), cookies)
+        # Plain http through the proxy (no X-Forwarded-Proto: https): not Secure, or it would never come back.
+        r = behind_proxy().post('/api/login', headers={'X-Forwarded-For': '203.0.113.5'}, json={'username': USER, 'password': PASSWORD})
+        self.assertNotIn('; secure', r.headers['set-cookie'].lower())
+
+    def test_throttle_counts_the_real_ip(self):
+        wrong = 'ZZZZZZ' if auth.room_code() != 'ZZZZZZ' else 'YYYYYY'
+        for _ in range(auth.JOIN_FAILS_PER_IP):
+            behind_proxy().post('/api/join', headers={'X-Forwarded-For': '203.0.113.5'}, json={'code': wrong})
+        self.assertEqual(behind_proxy().post('/api/join', headers={'X-Forwarded-For': '203.0.113.5'},
+                                             json={'code': auth.room_code()}).status_code, 429)
+        # Another guest arriving through the same proxy from elsewhere is not affected.
+        self.assertEqual(behind_proxy().post('/api/join', headers={'X-Forwarded-For': '198.51.100.7'},
+                                             json={'code': auth.room_code()}).status_code, 200)
 
 
 def _done():

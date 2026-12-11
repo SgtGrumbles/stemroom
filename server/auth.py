@@ -52,7 +52,14 @@ def host_exists() -> bool:
         return c.execute("SELECT 1 FROM host WHERE id=1").fetchone() is not None
 
 
+FORWARDING_HEADERS = ("x-forwarded-for", "forwarded", "x-real-ip")
+
+
 def is_local(request) -> bool:
+    """A direct request from this computer. Anything that came through a reverse proxy is refused, even when
+    the proxy runs here or uvicorn's FORWARDED_ALLOW_IPS made the client address 127.0.0.1 from a header."""
+    if any(h in request.headers for h in FORWARDING_HEADERS):
+        return False
     return bool(request.client) and request.client.host in {"127.0.0.1", "::1"}
 
 
