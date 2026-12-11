@@ -18,7 +18,7 @@ function extraOffsetMs() {
 
 function Waiting({ room, entry, song }) {
   const info = useInfo(!entry);
-  if (!entry) return html`<${JoinSplash} info=${info} />`;
+  if (!entry) return html`<${JoinSplash} info=${info} address=${false} />`;
   const st = room.stage || {};
   const job = room.jobs?.[entry.songId];
   let status;
