@@ -669,6 +669,9 @@ button.song-art:disabled { cursor:progress; }
 }
 
 @media (max-width:700px) { .library > .row > .hint { flex:1 0 100%; } }
+/* Phones: no song thumbnails in the library (the card's Queue button still queues); status shows in the card. */
+.song-status-inline { display:none; align-self:flex-start; }
+@media (max-width:700px) { .song-card .song-art { display:none; } .song-status-inline { display:inline-flex; } }
 
 /* ---------------------------------------------------------------- studio spectrogram */
 .spec-card { display: flex; flex-direction: column; gap: 14px; }

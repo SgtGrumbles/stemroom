@@ -128,6 +128,7 @@ export function LibraryView() {
     <div class="song-grid">${shown.map((s,i)=>html`<article class="song-card" key=${s.id}>
       <button type="button" class="song-art" disabled=${busy} onClick=${()=>add(s)} aria-label=${`Queue ${s.title}`} title="Add to the queue"><${Thumb} src=${s.thumbnail}/><span class=${'song-status '+s.status}>${s.status==='ready'?'Ready':s.status==='error'?'Needs attention':'Preparing'}</span></button>
       <div class="song-card-body stack"><strong class="song-title">${s.title}</strong>${s?.karaoke && html`<span class="pill karaoke" title="Karaoke video: lyrics are in the video, no separation">Karaoke</span>`}<span class="muted song-artist">${s.artist||'Unknown artist'}</span>
+        ${s.status!=='ready' && html`<span class=${'pill song-status-inline'+(s.status==='error'?' err':'')}>${s.status==='error'?'Needs attention':'Preparing'}</span>`}
         <label class="mix-picker"><span class="hint">Mix</span><select class="input" aria-label=${`Mix for ${s.title}`} value=${mixFor(s)} onChange=${e=>{const id=e.target.value;setChoices(x=>({...x,[s.id]:id}));if(cid)run(()=>api.put(`/api/collections/${cid}/songs/${s.id}`,{mixId:id}));}}>${s.mixes.map(m=>html`<option value=${m.id}>${m.name}${m.needsReview?' · review':''}</option>`)}</select></label>
         ${s.replacementError && html`<span class="hint">Replacement failed. Original retained.</span>`}
         ${s.status==='error' && html`<span class="hint">${s.error}</span>`}
