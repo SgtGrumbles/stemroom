@@ -15,7 +15,7 @@ Follow **Setup from scratch** below once, then:
 ./run.sh
 ```
 
-Then open <http://localhost:8765>. The server listens on every interface so phones on the same Wi-Fi can join via the QR code on the Queue page.
+Then open <http://localhost:8765>. The server listens on every interface so phones on the same Wi-Fi can join via the QR code on the Queue page (it includes the room code).
 
 For phones on the same Wi-Fi, allow TCP port 8765 through the host firewall.
 With UFW, restrict it to your actual local subnet; for example, for a network
@@ -25,7 +25,13 @@ using `192.168.1.x`:
 sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp
 ```
 
-Stemroom is meant for the local network only: no tunnel, no HTTPS, no separately hosted frontend.
+Stemroom runs in one of two ways:
+
+- **Local network only** (the default): plain HTTP on port 8765, reached at `http://<server>:8765`.
+- **Behind an HTTPS reverse proxy** at a public hostname, so guests on mobile data can join too (see
+  [Running behind an HTTPS reverse proxy](#running-behind-an-https-reverse-proxy)).
+
+Either way there is no tunnel and no separately hosted frontend, and guests need the room code.
 
 Environment knobs:
 
@@ -34,6 +40,8 @@ Environment knobs:
 | `STEMROOM_PORT` | `8765` | |
 | `STEMROOM_DEVICE` | `auto` | `cpu` keeps the GPU completely free (see below) |
 | `STEMROOM_DATA` | `./data` | songs, models, exports |
+| `STEMROOM_PUBLIC_URL` | unset | Public address behind an HTTPS proxy, e.g. `https://karaoke.example.com` (no trailing slash). The guest and TV links and QR codes use it instead of `http://<LAN IP>:8765`. |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | Read by uvicorn: the proxy addresses whose `X-Forwarded-For` / `X-Forwarded-Proto` it trusts. Set it to the proxy's LAN address, so Stemroom sees each guest's real IP and that the page is HTTPS (Secure cookies). |
 
 ### Host account
 
@@ -50,12 +58,19 @@ If you forget the password, clear the account on the server computer and set it 
 
 | Who | Opens | Can do |
 |---|---|---|
-| **Host** (logged in) | `http://<server>:8765/#/queue` (printed when the server starts) | Everything: Queue, Studio, Stage, settings, library. The Stage page on the host's computer is the only thing that plays sound. |
-| **Guests** (no login) | `http://<server>:8765/` (QR code on the Queue page and the Stage; `#/join` also works) | Search or paste a YouTube link, see the queue and what's playing. Their songs go to the end of the queue with the song's default mix. |
-| **TV display** (no login) | `http://<server>:8765/#/display` | Silent, read-only: lyrics, singers, up next and the music video, following the host's Stage. Click or press F for full screen. |
+| **Host** (logged in) | `http://<server>:8765/#/queue` (printed when the server starts) | Everything: Queue, Studio, Stage, settings, library. The Stage page on the host's computer is the only thing that plays sound. Never needs the room code. |
+| **Guests** (no login, room code) | The QR code on the Queue page and the Stage. Its link includes the room code, so scanning it lets you in. Or open `http://<server>:8765/` and type the code shown beside the QR code. | Search or paste a YouTube link, see the queue and what's playing. Their songs go to the end of the queue with the song's default mix. |
+| **TV display** (no login, room code) | The `#/display` link under "Put the stage on the TV" on the Queue page (it includes the room code; bookmark it) | Silent, read-only: lyrics, singers, up next and the music video, following the host's Stage. Click or press F for full screen. |
 
 Any host page a guest opens shows the host login, so the host logs in at `#/queue`. Each server route is host-only unless it is in
-`GUEST_ROUTES` (`server/app.py`). A host stays logged in for 30 days on that browser.
+`GUEST_ROUTES` (`server/app.py`), which also need the room code, or `OPEN_ROUTES` (who am I, log in, join).
+A host stays logged in for 30 days on that browser.
+
+**Room code.** Six letters and digits (no 0/O, 1/I/L), shown in large type beside each join QR code.
+Joining gives the browser a guest cookie tied to the current code. The code stays the same across
+restarts; **New room code** in Party settings makes a new one, which disconnects every guest and the TV
+display until they scan the new QR code or type the new code. Wrong codes are throttled per browser and,
+more generously, per IP address (everyone on the home Wi-Fi shares one address behind a proxy).
 
 Room layout used for parties:
 
@@ -77,8 +92,42 @@ New-NetFirewallRule -DisplayName "Stemroom" -Direction Inbound -Protocol TCP -Lo
 ```
 
 **Android TV / NVIDIA Shield:** there is no stock Chrome. Install a TV browser (e.g. TV Bro),
-bookmark `http://<server>:8765/#/display`, and turn off the screensaver (Daydream) for the party if
-the browser doesn't keep the screen awake.
+bookmark the display link from the Queue page (`…/#/display?code=…`), and turn off the screensaver
+(Daydream) for the party if the browser doesn't keep the screen awake.
+
+### Running behind an HTTPS reverse proxy
+
+Put a reverse proxy with a trusted certificate (e.g. Caddy, which gets one from Let's Encrypt) in
+front of Stemroom at a public hostname. Guests' phones then need no setup at all, on the Wi-Fi or on
+mobile data. A Caddyfile on the proxy machine, with placeholders:
+
+```
+karaoke.example.com {
+    reverse_proxy <stemroom-server>:8765
+}
+```
+
+Caddy passes WebSockets through and sets `X-Forwarded-For` and `X-Forwarded-Proto` itself. Start
+Stemroom with the public address, and trust the proxy's headers:
+
+```bash
+STEMROOM_PUBLIC_URL=https://karaoke.example.com FORWARDED_ALLOW_IPS=<proxy-ip> ./run.sh
+```
+
+```powershell
+$env:STEMROOM_PUBLIC_URL = 'https://karaoke.example.com'; $env:FORWARDED_ALLOW_IPS = '<proxy-ip>'; .\start.ps1
+```
+
+- **HTTPS also matters for the Stage.** Key and speed changes use an AudioWorklet, which browsers only
+  allow on HTTPS pages or `localhost`. A Stage on another computer opened at `http://<server>:8765`
+  plays songs but can't change key or speed; open it at `https://karaoke.example.com/#/stage` instead.
+- **Limit the firewall to the proxy.** Port 8765 on the Stemroom server should only accept the proxy,
+  so nobody can bypass the proxy (and HTTPS). For example
+  `sudo ufw allow from <proxy-ip> to any port 8765 proto tcp`, or on Windows add
+  `-RemoteAddress <proxy-ip>` to the `New-NetFirewallRule` command above.
+- Guests from the internet still need the room code; strangers who find the hostname get the
+  "Enter room code" page and nothing else. The host account can only be created on the server
+  computer itself (`http://localhost:8765`), never through the proxy.
 
 ### Mixer split output
 
