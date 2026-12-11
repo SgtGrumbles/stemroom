@@ -195,7 +195,7 @@ function TvHelp() {
 
 function GuestsCard() {
   const info = useInfo();
-  return html`<section class="card row wrap" style="gap: 18px; padding: 20px">
+  return html`<section class="card row wrap guests-card" style="gap: 18px; padding: 20px">
     ${info && html`<${QR} text=${info.joinUrl} size=${130} label="QR code to join the party from a phone" />`}
     <div class="stack grow" style="gap: 6px; flex: 1 1 150px">
       <span class="h2" style="font-size: 20px">Guests add songs</span>
@@ -221,7 +221,7 @@ function NewRoomCode() {
 
 function SettingsCard({ settings }) {
   const set = (b) => api.put('/api/settings', b).catch((e) => toast(e.message, true));
-  return html`<section class="card stack" style="gap: 14px">
+  return html`<section class="card stack settings-card" style="gap: 14px">
     <span class="h2" style="font-size: 20px">Party settings</span>
     <${NewRoomCode} />
     <div class="setting"><label for="s-auto">Start the next singer automatically</label>

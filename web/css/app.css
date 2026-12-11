@@ -672,6 +672,15 @@ button.song-art:disabled { cursor:progress; }
 /* Phones: no song thumbnails in the library (the card's Queue button still queues); status shows in the card. */
 .song-status-inline { display:none; align-self:flex-start; }
 @media (max-width:700px) { .song-card .song-art { display:none; } .song-status-inline { display:inline-flex; } }
+/* Queue on phones: just the add-song inputs on top, then Up next, Party settings, the library.
+   The two columns dissolve into one list; Singing now and Guests add songs are left out. */
+@media (max-width:700px) {
+  .columns { flex-direction:column; flex-wrap:nowrap; align-items:stretch; gap:22px; }
+  .columns > .col-main, .columns > .col-side { display:contents; }
+  .columns .hero > h1, .columns .hero > p, .col-side > .cta, .col-side > .guests-card { display:none; }
+  .col-side > .settings-card { order:1; }
+  .col-main > .library { order:2; }
+}
 
 /* ---------------------------------------------------------------- studio spectrogram */
 .spec-card { display: flex; flex-direction: column; gap: 14px; }
