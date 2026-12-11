@@ -201,7 +201,8 @@ function GuestsCard() {
       <span class="h2" style="font-size: 20px">Guests add songs</span>
       <span class="hint">Scan with a phone to add songs. Or open the address and type the room code.</span>
       ${info && html`<span class="mono" style="font-size: 13px; color: var(--text-2); word-break: break-all">${info.url}/</span>`}
-      ${info && html`<${RoomCode} code=${info.code} size="md"><${NewRoomCode} /></${RoomCode}>`}
+      ${info && html`<div style="margin-top: 10px"><${RoomCode} code=${info.code} size="md" /></div>`}
+      <${NewRoomCode} />
     </div>
   </section>`;
 }
@@ -215,7 +216,7 @@ function NewRoomCode() {
     catch (e) { toast(e.message, true); }
     finally { setBusy(false); }
   };
-  return html`<button class="btn line sm" type="button" style="align-self: flex-start" disabled=${busy} onClick=${renew}>New room code</button>`;
+  return html`<button class="btn line sm" type="button" style="align-self: flex-start; margin-top: 10px" disabled=${busy} onClick=${renew}>New room code</button>`;
 }
 
 function SettingsCard({ settings }) {
