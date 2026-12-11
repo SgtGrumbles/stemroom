@@ -4,7 +4,7 @@ import { appUrl } from '../urls.mjs';
 import { QR, RoomCode } from '../ui.js';
 
 /** "The stage is free": the join QR code with the room code beside it, for people who'd rather type. */
-export function JoinSplash({ info, address = true }) {
+export function JoinSplash({ info }) {
   return html`<div class="stage-splash">
     <span class="eyebrow amber">The stage is free</span>
     <span class="big">Who's next?</span>
@@ -13,7 +13,6 @@ export function JoinSplash({ info, address = true }) {
       <${QR} text=${info.joinUrl} size=${220} label="QR code to add songs" />
       <${RoomCode} code=${info.code} />
     </div>`}
-    ${info && address && html`<span class="mono muted">${info.url}/</span>`}
   </div>`;
 }
 
