@@ -183,9 +183,9 @@ export function QR({ text, size = 150, label }) {
 }
 
 /** The room code in large type beside a join QR code, for people who'd rather type it. */
-export function RoomCode({ code, size = 'lg' }) {
+export function RoomCode({ code, size = 'lg', children }) {
   if (!code) return null;
-  return html`<span class="room-code-box"><span class="eyebrow">Room code</span>
+  return html`<span class="room-code-box"><span class="eyebrow">Room code</span>${children}
     <span class=${`room-code ${size}`} aria-label=${`Room code ${code.split('').join(' ')}`}>${code}</span></span>`;
 }
 

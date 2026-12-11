@@ -201,7 +201,7 @@ function GuestsCard() {
       <span class="h2" style="font-size: 20px">Guests add songs</span>
       <span class="hint">Scan with a phone to add songs. Or open the address and type the room code.</span>
       ${info && html`<span class="mono" style="font-size: 13px; color: var(--text-2); word-break: break-all">${info.url}/</span>`}
-      ${info && html`<${RoomCode} code=${info.code} size="md" />`}
+      ${info && html`<${RoomCode} code=${info.code} size="md"><${NewRoomCode} /></${RoomCode}>`}
     </div>
   </section>`;
 }
@@ -215,15 +215,13 @@ function NewRoomCode() {
     catch (e) { toast(e.message, true); }
     finally { setBusy(false); }
   };
-  return html`<div class="setting"><span>Room code for guests</span>
-    <button class="btn line sm" type="button" disabled=${busy} onClick=${renew}>New room code</button></div>`;
+  return html`<button class="btn line sm" type="button" style="align-self: flex-start" disabled=${busy} onClick=${renew}>New room code</button>`;
 }
 
 function SettingsCard({ settings }) {
   const set = (b) => api.put('/api/settings', b).catch((e) => toast(e.message, true));
   return html`<section class="card stack settings-card" style="gap: 14px">
     <span class="h2" style="font-size: 20px">Party settings</span>
-    <${NewRoomCode} />
     <div class="setting"><label for="s-auto">Start the next singer automatically</label>
       <${Switch} id="s-auto" checked=${settings.autoAdvance} onChange=${(v) => set({ autoAdvance: v })} /></div>
     <div class="setting"><label for="s-count">Countdown between songs</label>
