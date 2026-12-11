@@ -60,7 +60,7 @@ export function JoinView() {
       <button class="btn ghost sm" type="button" onClick=${() => { setGuestName(''); setName(''); }}>Not ${name}?</button>
     </div>
     <h1>${myNext >= 0 ? (myNext === 0 ? 'You\'re up next!' : `You're ${myNext + 1} songs away`) : `Hi ${name}, what will you sing?`}</h1>
-    <section class="card stack" style="gap: 16px; padding: 18px">
+    <section class="card stack add-card" style="gap: 16px; padding: 18px">
       <${AddSong} addedBy=${name} compact />
     </section>
     ${cur && html`<section class="card tight row" style="gap: 14px">
