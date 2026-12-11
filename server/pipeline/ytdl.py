@@ -133,8 +133,9 @@ def download(vid: str, out_dir, on_progress=None, on_meta=None, attempts=4):
 def download_video(vid: str, dest, height: int = 720, attempts: int = 3):
     """Download the music video without audio for the Stage background.
 
-    Highest resolution up to `height`; at that resolution AV1 is preferred, then VP9, then H.264
-    (AV1 is ~40% smaller than H.264 at 720p; YouTube offers no H.265). SDR is preferred over HDR.
+    H.264 (avc1) at the highest resolution up to `height`: TV boxes such as the NVIDIA Shield have no
+    AV1 hardware decoder and play AV1 choppily. Only if YouTube has no H.264 stream at all: the highest
+    resolution in any codec (VP9, then AV1). SDR is preferred over HDR.
     The video stream is copied (no re-encode) into an MP4 with the index at the front, so the
     browser can stream and seek it. Written to a temporary name first, so a half-finished file is
     never served.
@@ -143,8 +144,9 @@ def download_video(vid: str, dest, height: int = 720, attempts: int = 3):
     src = dest.with_name(dest.stem + ".src.mp4")
     tmp = dest.with_name(dest.stem + ".tmp.mp4")
     url = f"https://www.youtube.com/watch?v={vid}"
-    fmt = f"bestvideo[height<={height}][dynamic_range=SDR]/bestvideo[height<={height}]"
-    order = [f"res:{height}", "vcodec:av01"]  # resolution first, then codec: av01 > vp9 > h264
+    fmt = (f"bestvideo[vcodec^=avc1][height<={height}][dynamic_range=SDR]/bestvideo[vcodec^=avc1][height<={height}]"
+           f"/bestvideo[height<={height}][dynamic_range=SDR]/bestvideo[height<={height}]")
+    order = [f"res:{height}", "vcodec:vp9"]  # fallback only: resolution first, then vp9 > av01
     last = None
     for attempt in range(attempts):
         opts = {"quiet": True, "noprogress": True, "noplaylist": True, "retries": 5, "fragment_retries": 5,
