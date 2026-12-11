@@ -6,6 +6,12 @@
 #   $env:STEMROOM_PORT = 8765    port (default 8765)
 . (Join-Path $PSScriptRoot 'scripts\windows\env.ps1')
 
+# AMD ROCm leaves hundreds of empty comgr-* folders in TEMP for every separated song. Nothing is
+# processing yet, so remove the ones that hold no files.
+Get-ChildItem $env:TEMP -Directory -Filter 'comgr-*' -ErrorAction SilentlyContinue |
+    Where-Object { -not (Get-ChildItem $_.FullName -Recurse -File -Force -ErrorAction SilentlyContinue | Select-Object -First 1) } |
+    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+
 Set-Location $App
 $port = if ($env:STEMROOM_PORT) { $env:STEMROOM_PORT } else { '8765' }
 & (Join-Path $App '.venv\Scripts\uvicorn.exe') server.app:app --host 0.0.0.0 --port $port @args
