@@ -12,6 +12,10 @@ WEB = ROOT / "web"
 
 PORT = int(os.environ.get("STEMROOM_PORT", "8765"))
 
+# Address guests and the TV use when Stemroom runs behind an HTTPS reverse proxy, e.g.
+# https://karaoke.example.com (no trailing slash). Unset: http://<this computer's LAN IP>:<port>.
+PUBLIC_URL = os.environ.get("STEMROOM_PUBLIC_URL", "").strip().rstrip("/") or None
+
 # Highest resolution for the Stage background music video (AV1 preferred, MP4, no audio). 720p is ~15 MB per song.
 VIDEO_HEIGHT = int(os.environ.get("STEMROOM_VIDEO_HEIGHT", "720"))
 

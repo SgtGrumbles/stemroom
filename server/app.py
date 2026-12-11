@@ -84,9 +84,12 @@ async def lifespan(_app):
             fut.add_done_callback(lambda f:f.exception() if not f.cancelled() else None)
     video.fetcher.start()
     video.fetcher.backfill()  # songs added before Stage videos existed, or whose download failed last run
-    lan = f"http://{lan_ip()}:{config.PORT}"
-    print(f"\n  Host (queue):  http://localhost:{config.PORT}/#/queue\n  Guests:        {lan}/\n"
-          f"  TV display:    {lan}/#/display\n", flush=True)
+    links = urls()
+    host = f"http://localhost:{config.PORT}/#/queue"
+    if config.PUBLIC_URL:
+        host += f"\n                 {config.PUBLIC_URL}/#/queue"
+    print(f"\n  Host (queue):  {host}\n  Guests:        {links['joinUrl']}\n"
+          f"  TV display:    {links['displayUrl']}\n", flush=True)
     yield
     video.fetcher.stop()
     index_task.cancel()
@@ -181,10 +184,16 @@ async def get_state():
     return state_msg()["state"]
 
 
+def urls():
+    """Addresses for guests and the TV: the public URL when set (HTTPS proxy), otherwise the LAN address."""
+    lan_url = f"http://{lan_ip()}:{config.PORT}"
+    base = config.PUBLIC_URL or lan_url
+    return {"lanUrl": lan_url, "url": base, "joinUrl": f"{base}/", "displayUrl": f"{base}/#/display"}
+
+
 @app.get("/api/info")
 async def info():
-    lan_url = f"http://{lan_ip()}:{config.PORT}"
-    return {"lanUrl": lan_url, "joinUrl": f"{lan_url}/", "displayUrl": f"{lan_url}/#/display"}
+    return urls()
 
 
 @app.post("/api/search")

@@ -143,6 +143,16 @@ class AccessTests(unittest.TestCase):
             self.assertEqual(self.host.put('/api/settings', json=bad).status_code, 400, bad)
         self.host.put('/api/settings', json={'displayOffsetMs': 0})
 
+    def test_09a_public_url(self):
+        lan = self.host.get('/api/info').json()
+        self.assertTrue(lan['joinUrl'].startswith('http://'), lan)
+        self.assertIn(':8765', lan['joinUrl'])
+        with patch.object(server.config, 'PUBLIC_URL', 'https://karaoke.example.com'):
+            info = self.host.get('/api/info').json()
+        self.assertTrue(info['joinUrl'].startswith('https://karaoke.example.com/'), info)
+        self.assertTrue(info['displayUrl'].startswith('https://karaoke.example.com/#/display'), info)
+        self.assertEqual(info['lanUrl'], lan['lanUrl'])
+
     def test_09_transport_whitelist(self):
         self.assertEqual(self.host.post('/api/transport', json={'action': 'format-disk'}).status_code, 400)
 
